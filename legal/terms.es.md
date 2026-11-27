@@ -26,8 +26,8 @@ Lo que muestra la app, incluidas las estadísticas y los informes, es solo una a
 
 ## 5. Tus datos viven en tu dispositivo
 
-- Nappy no tiene cuentas ni servidores donde se guarden tus registros. Se guardan en el almacenamiento del navegador de tu dispositivo, cifrados con tu PIN o contraseña. **Yo no tengo acceso a ellos.**
-- Por eso no puedo recuperar tu PIN ni restaurar datos borrados. **Si olvidás el PIN y no tenés un backup, los datos se pierden.**
+- Nappy no tiene cuentas ni servidores donde se guarden tus registros. Se guardan en el almacenamiento del navegador de tu dispositivo, cifrados (con tu PIN o contraseña si elegís usar una; si no, con una llave guardada en el navegador). **Yo no tengo acceso a ellos.**
+- Por eso no puedo recuperar tu PIN ni restaurar datos borrados. **Si usás PIN y lo olvidás, o si se borran los datos del navegador, y no tenés un backup, los datos se pierden.**
 - También pueden perderse si borrás los datos del navegador o del sitio, si cambiás de dispositivo o si el navegador libera espacio. Hacer backups (Ajustes → Datos y backup) es tu responsabilidad. La app te lo recuerda, pero ese recordatorio puede fallar.
 - Cuidá tu PIN y tu dispositivo: quien los conozca puede ver los datos.
 

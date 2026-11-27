@@ -22,7 +22,7 @@ interface BackupDialogProps {
 
 const BackupDialog: React.FC<BackupDialogProps> = ({ notice = false, onExport, onClose, onAcknowledge, getSessionSecret, email }) => {
   const sessionPin = getSessionSecret();
-  const [samePin, setSamePin] = useState(true);
+  const [samePin, setSamePin] = useState(!!sessionPin);
   const usingSession = samePin && !!sessionPin;
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
@@ -79,15 +79,17 @@ const BackupDialog: React.FC<BackupDialogProps> = ({ notice = false, onExport, o
 
         {!done ? (
           <form onSubmit={submit} className="space-y-4">
-            <label className="flex items-start gap-3 text-[12px] text-slate-600 leading-relaxed cursor-pointer">
-              <input
-                type="checkbox"
-                checked={samePin}
-                onChange={e => { setSamePin(e.target.checked); setPw(''); setPw2(''); setError(''); }}
-                className="mt-0.5 w-4 h-4 accent-blue-600 shrink-0"
-              />
-              <span>Usar el mismo PIN / contraseña de la app</span>
-            </label>
+            {sessionPin && (
+              <label className="flex items-start gap-3 text-[12px] text-slate-600 leading-relaxed cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={samePin}
+                  onChange={e => { setSamePin(e.target.checked); setPw(''); setPw2(''); setError(''); }}
+                  className="mt-0.5 w-4 h-4 accent-blue-600 shrink-0"
+                />
+                <span>Usar el mismo PIN / contraseña de la app</span>
+              </label>
+            )}
             {usingSession ? (
               <p className="text-[11px] text-slate-400 leading-relaxed">
                 El backup se cifra con tu PIN actual. Si algún día cambiás el PIN, este backup se sigue abriendo con el PIN de hoy.

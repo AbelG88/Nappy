@@ -3,10 +3,10 @@ import { AlertTriangle, ArrowLeft, Lock, ShieldCheck, Upload } from 'lucide-reac
 import { AppData } from '../types';
 import { EncryptedBlob, WrongSecretError, validateSecret } from '../services/crypto';
 import { storageService } from '../services/storage';
-import { createVault, loadPlainData, removePlainData, secretIsNumeric, setSecretKind, unlockVault, wipeAll } from '../services/vault';
+import { createDeviceVault, createVault, loadPlainData, removePlainData, secretIsNumeric, setSecretKind, unlockVault, wipeAll } from '../services/vault';
 import SecretInput from './SecretInput';
 
-export type LockMode = 'setup' | 'migrate' | 'unlock';
+export type LockMode = 'setup' | 'migrate' | 'unlock' | 'nokey';
 /** 'unlock' = abrió con su PIN; 'restore' = datos traídos de un backup; 'fresh' = datos nuevos o migrados. */
 export type UnlockSource = 'unlock' | 'restore' | 'fresh';
 
@@ -61,6 +61,8 @@ const LockScreen: React.FC<LockScreenProps> = ({ mode: initialMode, onUnlocked }
   const [pin, setPin] = useState('');
   const [pin2, setPin2] = useState('');
   const [passphrase, setPassphrase] = useState(false);
+  /** Primer uso: por defecto se entra sin PIN; el PIN se ofrece como opción. */
+  const [wantsPin, setWantsPin] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -101,6 +103,22 @@ const LockScreen: React.FC<LockScreenProps> = ({ mode: initialMode, onUnlocked }
     } catch (err) {
       console.error(err);
       setError('No se pudo crear la protección. Probá de nuevo.');
+      setBusy(false);
+    }
+  };
+
+  // --- Entrar sin PIN (llave del dispositivo) ---
+  const submitNoPin = async () => {
+    setError('');
+    setBusy(true);
+    try {
+      const data = restored ?? loadPlainData();
+      await createDeviceVault(data);
+      removePlainData();
+      onUnlocked(data, restored ? 'restore' : 'fresh');
+    } catch (err) {
+      console.error(err);
+      setError('No se pudo guardar. Probá de nuevo.');
       setBusy(false);
     }
   };
@@ -259,9 +277,60 @@ const LockScreen: React.FC<LockScreenProps> = ({ mode: initialMode, onUnlocked }
         >
           Borrar todo
         </button>
-        <LinkButton onClick={() => goTo('forgot')}>
+        <LinkButton onClick={() => goTo(mode === 'nokey' ? 'main' : 'forgot')}>
           <ArrowLeft size={12} className="inline mr-1" /> Cancelar
         </LinkButton>
+      </Card>
+    );
+  }
+
+  if (mode === 'nokey' && step === 'main') {
+    return (
+      <Card>
+        <Header
+          icon={<AlertTriangle size={40} />}
+          title="No se pueden abrir los datos"
+          text="El navegador borró la llave que protegía los datos de este celular (pasa al borrar los datos del sitio). Si tenés un backup, podés restaurarlo."
+        />
+        <div className="space-y-3">
+          <PrimaryButton type="button" onClick={() => goTo('restore-file')}>
+            Restaurar desde un backup
+          </PrimaryButton>
+          <button
+            type="button"
+            onClick={() => goTo('wipe')}
+            className="w-full bg-rose-50 text-rose-600 font-black py-4 rounded-2xl border border-rose-100 active:scale-95 transition-all"
+          >
+            Borrar todo y empezar de cero
+          </button>
+        </div>
+      </Card>
+    );
+  }
+
+  if ((mode === 'setup' || mode === 'migrate') && step === 'main' && !wantsPin) {
+    return (
+      <Card>
+        <Header
+          icon={<ShieldCheck size={40} />}
+          title={mode === 'migrate' ? 'Protegemos tus datos' : 'Bienvenido a Nappy'}
+          text={
+            mode === 'migrate'
+              ? 'Ahora Nappy cifra los datos que ya tenés en este celular. Podés abrirlos directo o agregar un PIN.'
+              : 'Tus datos se guardan solo en este celular y cifrados. Entrás directo, sin PIN; si querés, podés agregar uno ahora o más adelante en Ajustes.'
+          }
+        />
+        <div className="space-y-4">
+          <PrimaryButton type="button" onClick={submitNoPin} disabled={busy}>
+            {busy ? 'Preparando…' : 'Empezar'}
+          </PrimaryButton>
+          <ErrorText text={error} />
+          <div className="bg-amber-50 border border-amber-100 rounded-2xl p-3 text-[11px] text-amber-700 leading-relaxed">
+            <b>Importante:</b> si se borran los datos del navegador, se pierden. Nappy te va a recordar hacer backups cada tanto.
+          </div>
+        </div>
+        <LinkButton onClick={() => setWantsPin(true)}>Prefiero proteger con un PIN</LinkButton>
+        {mode === 'setup' && <LinkButton onClick={() => goTo('restore-file')}>Ya tengo un backup: restaurarlo</LinkButton>}
       </Card>
     );
   }
@@ -318,8 +387,16 @@ const LockScreen: React.FC<LockScreenProps> = ({ mode: initialMode, onUnlocked }
           </PrimaryButton>
         </form>
         {isRestore && (
+          <LinkButton onClick={submitNoPin}>Continuar sin PIN</LinkButton>
+        )}
+        {isRestore && (
           <LinkButton onClick={() => goTo('restore-file')}>
             <ArrowLeft size={12} className="inline mr-1" /> Volver
+          </LinkButton>
+        )}
+        {!isRestore && (
+          <LinkButton onClick={() => { setWantsPin(false); resetFields(); }}>
+            <ArrowLeft size={12} className="inline mr-1" /> Entrar sin PIN
           </LinkButton>
         )}
         {mode === 'setup' && !isRestore && (

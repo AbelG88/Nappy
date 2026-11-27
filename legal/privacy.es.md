@@ -21,7 +21,7 @@ Estos datos pueden revelar información sobre la **salud y el desarrollo de un n
 
 ## 3. Dónde se guardan
 
-- **Solo en tu dispositivo**, en el almacenamiento local del navegador, **cifrados** (AES-256-GCM, con una clave derivada de tu PIN o contraseña mediante PBKDF2). La clave solo vive en la memoria mientras la app está desbloqueada.
+- **Solo en tu dispositivo**, en el almacenamiento local del navegador, **cifrados** (AES-256-GCM, con una clave derivada de tu PIN o contraseña mediante PBKDF2, si elegís usar PIN). La clave solo vive en la memoria mientras la app está desbloqueada. Si elegís no usar PIN, los datos se cifran con una llave guardada en el navegador de tu dispositivo.
 - **Yo no recibo, no veo y no puedo recuperar** estos datos ni tu PIN.
 - La app se bloquea sola tras un rato sin uso (configurable).
 
@@ -65,7 +65,7 @@ Nappy es para personas adultas. Los datos del niño o la niña los carga su madr
 
 ## 9. Seguridad
 
-El cifrado protege tus datos si alguien accede a tu dispositivo sin tu PIN, pero ninguna medida es infalible. Elegí un PIN que no sea obvio, mantené tu dispositivo y navegador actualizados y cuidá los archivos que exportes. Un dispositivo con software malicioso o alguien que conozca tu PIN puede exponer los datos.
+Con PIN, el cifrado protege tus datos si alguien accede a tu dispositivo sin tu PIN; sin PIN, quien use tu dispositivo desbloqueado puede abrir Nappy. Ninguna medida es infalible. Si usás PIN, elegí uno que no sea obvio; mantené tu dispositivo y navegador actualizados y cuidá los archivos que exportes. Un dispositivo con software malicioso o alguien que conozca tu PIN puede exponer los datos.
 
 ## 10. Cambios
 

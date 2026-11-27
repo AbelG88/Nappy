@@ -34,6 +34,11 @@ interface SettingsProps {
   /** Devuelve un mensaje de error o null si el PIN se cambió. */
   onChangePin: (current: string, next: string) => Promise<string | null>;
   onLock: () => void;
+  /** ¿La app tiene PIN? Por defecto abre sin PIN. */
+  pinEnabled: boolean;
+  /** Devuelven un mensaje de error o null si salió bien. */
+  onEnablePin: (next: string) => Promise<string | null>;
+  onDisablePin: (current: string) => Promise<string | null>;
   autoLockMinutes: number;
   onAutoLockChange: (minutes: number) => void;
 }
@@ -41,7 +46,7 @@ interface SettingsProps {
 const Settings: React.FC<SettingsProps> = ({
   profile, logs, caregivers, onUpdateProfile, onDeleteProfile, onExport, onImport,
   lastBackupAt, backupReminder, onBackupReminderChange, backupEmail, onBackupEmailChange,
-  onBackup, onChangePin, onLock, autoLockMinutes, onAutoLockChange,
+  onBackup, onChangePin, onLock, autoLockMinutes, onAutoLockChange, pinEnabled, onEnablePin, onDisablePin,
 }) => {
   const [legalDoc, setLegalDoc] = useState<LegalDocId | null>(null);
   const [emailDraft, setEmailDraft] = useState(backupEmail ?? '');
@@ -52,6 +57,46 @@ const Settings: React.FC<SettingsProps> = ({
   const [newPin2, setNewPin2] = useState('');
   const [pinMsg, setPinMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pinBusy, setPinBusy] = useState(false);
+  const [pinForm, setPinForm] = useState<'set' | 'remove' | null>(null);
+
+  const submitSetPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPin !== newPin2) return setPinMsg({ ok: false, text: 'Las dos casillas no coinciden.' });
+    setPinBusy(true);
+    setPinMsg(null);
+    try {
+      const problem = await onEnablePin(newPin);
+      if (problem) setPinMsg({ ok: false, text: problem });
+      else {
+        setPinMsg({ ok: true, text: 'Listo: desde ahora Nappy pide el PIN al abrir. Si lo olvidás y no tenés un backup, no se pueden recuperar los datos.' });
+        setPinForm(null);
+        setNewPin(''); setNewPin2('');
+      }
+    } catch {
+      setPinMsg({ ok: false, text: 'No se pudo poner el PIN. Probá de nuevo.' });
+    } finally {
+      setPinBusy(false);
+    }
+  };
+
+  const submitRemovePin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPinBusy(true);
+    setPinMsg(null);
+    try {
+      const problem = await onDisablePin(curPin);
+      if (problem) setPinMsg({ ok: false, text: problem });
+      else {
+        setPinMsg({ ok: true, text: 'Listo: Nappy abre sin PIN. Hacé backups seguido: si se borran los datos del navegador, se pierden.' });
+        setPinForm(null);
+        setCurPin('');
+      }
+    } catch {
+      setPinMsg({ ok: false, text: 'No se pudo quitar el PIN. Probá de nuevo.' });
+    } finally {
+      setPinBusy(false);
+    }
+  };
 
   const submitChangePin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -385,9 +430,37 @@ const Settings: React.FC<SettingsProps> = ({
           <ShieldCheck size={18} className="text-blue-500" /> Seguridad
         </h3>
         <p className="text-xs text-slate-500 leading-relaxed">
-          Tus datos están cifrados en este celular con tu PIN. Si lo olvidás y no tenés un backup, no se pueden recuperar.
+          {pinEnabled
+            ? 'Tus datos están cifrados en este celular con tu PIN. Si lo olvidás y no tenés un backup, no se pueden recuperar.'
+            : 'Tus datos están cifrados en este celular y Nappy abre sin PIN. Podés agregar uno para protegerla. Sin PIN, si se borran los datos del navegador se pierden: hacé backups.'}
         </p>
 
+        {!pinEnabled && (
+          <>
+            <button
+              onClick={() => { setPinForm(f => (f === 'set' ? null : 'set')); setPinMsg(null); }}
+              className="w-full flex items-center justify-center gap-2 p-4 rounded-2xl bg-slate-50 border border-slate-100 text-slate-600 active:bg-indigo-50 transition-all"
+            >
+              <ShieldCheck size={20} className="text-indigo-500" />
+              <span className="text-xs font-bold uppercase">Proteger con PIN</span>
+            </button>
+            {pinForm === 'set' && (
+              <form onSubmit={submitSetPin} className="space-y-3 bg-blue-50 border-2 border-dashed border-blue-200 rounded-2xl p-4">
+                <SecretInput label="PIN o contraseña (mín. 6)" value={newPin} onChange={setNewPin} passphrase autoComplete="new-password" />
+                <SecretInput label="Repetilo" value={newPin2} onChange={setNewPin2} passphrase autoComplete="new-password" />
+                <button
+                  type="submit"
+                  disabled={pinBusy || !newPin || !newPin2}
+                  className="w-full bg-blue-600 disabled:opacity-50 text-white font-black py-3 rounded-xl text-xs active:scale-95 transition-all"
+                >
+                  {pinBusy ? 'PROTEGIENDO…' : 'PONER PIN'}
+                </button>
+              </form>
+            )}
+          </>
+        )}
+
+        {pinEnabled && (<>
         <div className="grid grid-cols-2 gap-3">
           <button
             onClick={onLock}
@@ -419,10 +492,31 @@ const Settings: React.FC<SettingsProps> = ({
             </button>
           </form>
         )}
+        <button
+          onClick={() => { setPinForm(f => (f === 'remove' ? null : 'remove')); setPinMsg(null); }}
+          className="text-xs font-bold text-rose-500"
+        >
+          Quitar el PIN
+        </button>
+        {pinForm === 'remove' && (
+          <form onSubmit={submitRemovePin} className="space-y-3 bg-rose-50 border-2 border-dashed border-rose-200 rounded-2xl p-4">
+            <p className="text-[11px] text-rose-700 leading-relaxed">Nappy va a abrir directo, sin PIN. Los datos siguen cifrados, pero dependen de este celular: hacé backups.</p>
+            <SecretInput label="PIN actual" value={curPin} onChange={setCurPin} passphrase autoComplete="current-password" />
+            <button
+              type="submit"
+              disabled={pinBusy || !curPin}
+              className="w-full bg-rose-600 disabled:opacity-50 text-white font-black py-3 rounded-xl text-xs active:scale-95 transition-all"
+            >
+              {pinBusy ? 'QUITANDO…' : 'QUITAR PIN'}
+            </button>
+          </form>
+        )}
+        </>)}
         {pinMsg && (
           <p className={`text-xs font-bold ${pinMsg.ok ? 'text-emerald-600' : 'text-rose-500'}`}>{pinMsg.text}</p>
         )}
 
+        {pinEnabled && (
         <div className="space-y-2">
           <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Pedir PIN al volver a la app</p>
           <div className="flex flex-wrap gap-2">
@@ -439,6 +533,7 @@ const Settings: React.FC<SettingsProps> = ({
             ))}
           </div>
         </div>
+        )}
       </div>
 
       <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 space-y-4">

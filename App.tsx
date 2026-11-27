@@ -18,13 +18,18 @@ import { backupDue, backupReminderOf, daysSinceBackup, snoozeUntilTomorrow } fro
 import { EncryptedBlob, WrongSecretError, validateSecret } from './services/crypto';
 import {
   changePin,
+  DeviceKeyMissingError,
+  disablePin,
+  enablePin,
+  hasPin,
+  unlockDeviceVault,
+  vaultMode,
   getAutoLockMinutes,
   hasPlainData,
   requestPersistentStorage,
   saveVault,
   setAutoLockMinutes,
   setSecretKind,
-  vaultExists,
   verifyPin,
   sessionSecret,
 } from './services/vault';
@@ -39,6 +44,7 @@ const generateId = () => Math.random().toString(36).substring(2, 15) + Date.now(
 const MainApp: React.FC<{ initialData: AppData }> = ({ initialData }) => {
   const [data, setData] = useState<AppData>(initialData);
   const [locked, setLocked] = useState(false);
+  const [pinOn, setPinOn] = useState<boolean>(() => hasPin());
   const [autoLock, setAutoLock] = useState<number>(getAutoLockMinutes());
   const [showBackup, setShowBackup] = useState(false);
   const [pendingEncrypted, setPendingEncrypted] = useState<EncryptedBlob | null>(null);
@@ -71,7 +77,7 @@ const MainApp: React.FC<{ initialData: AppData }> = ({ initialData }) => {
         saveVault(dataRef.current);
       } else {
         const mins = autoLockRef.current;
-        if (hiddenAt.current && mins > 0 && Date.now() - hiddenAt.current >= mins * 60000) setLocked(true);
+        if (hasPin() && hiddenAt.current && mins > 0 && Date.now() - hiddenAt.current >= mins * 60000) setLocked(true);
         hiddenAt.current = null;
       }
     };
@@ -315,6 +321,22 @@ const MainApp: React.FC<{ initialData: AppData }> = ({ initialData }) => {
     return null;
   };
 
+  const handleEnablePin = async (next: string): Promise<string | null> => {
+    const problem = validateSecret(next);
+    if (problem) return problem;
+    await enablePin(next, dataRef.current);
+    setSecretKind(/^\d+$/.test(next) ? 'pin' : 'text');
+    setPinOn(true);
+    return null;
+  };
+
+  const handleDisablePin = async (current: string): Promise<string | null> => {
+    if (!(await verifyPin(current))) return 'El PIN actual no es correcto.';
+    await disablePin(dataRef.current);
+    setPinOn(false);
+    return null;
+  };
+
   const handleAutoLockChange = (minutes: number) => {
     setAutoLockMinutes(minutes);
     setAutoLock(minutes);
@@ -466,6 +488,9 @@ const MainApp: React.FC<{ initialData: AppData }> = ({ initialData }) => {
             onBackup={() => setShowBackup(true)}
             onChangePin={handleChangePin}
             onLock={() => setLocked(true)}
+            pinEnabled={pinOn}
+            onEnablePin={handleEnablePin}
+            onDisablePin={handleDisablePin}
             autoLockMinutes={autoLock}
             onAutoLockChange={handleAutoLockChange}
           />
@@ -576,12 +601,33 @@ const MainApp: React.FC<{ initialData: AppData }> = ({ initialData }) => {
   );
 };
 
-type Gate = { kind: LockMode } | { kind: 'ready'; data: AppData };
+type Gate = { kind: LockMode } | { kind: 'opening' } | { kind: 'ready'; data: AppData };
 
 const App: React.FC = () => {
-  const [gate, setGate] = useState<Gate>(() =>
-    vaultExists() ? { kind: 'unlock' } : hasPlainData() ? { kind: 'migrate' } : { kind: 'setup' }
-  );
+  const [gate, setGate] = useState<Gate>(() => {
+    const mode = vaultMode();
+    if (mode === 'pin') return { kind: 'unlock' };
+    if (mode === 'device') return { kind: 'opening' };
+    return hasPlainData() ? { kind: 'migrate' } : { kind: 'setup' };
+  });
+
+  // Sin PIN: la bóveda se abre sola con la llave del dispositivo.
+  useEffect(() => {
+    if (gate.kind !== 'opening') return;
+    let cancelled = false;
+    unlockDeviceVault()
+      .then(data => { if (!cancelled) setGate({ kind: 'ready', data }); })
+      .catch(err => {
+        if (cancelled) return;
+        console.error(err);
+        setGate({ kind: err instanceof DeviceKeyMissingError ? 'nokey' : 'unlock' });
+      });
+    return () => { cancelled = true; };
+  }, [gate.kind]);
+
+  if (gate.kind === 'opening') {
+    return <div className="min-h-screen flex items-center justify-center text-slate-400 text-sm font-bold">Abriendo…</div>;
+  }
 
   if (gate.kind !== 'ready') {
     return <LockScreen mode={gate.kind} onUnlocked={data => setGate({ kind: 'ready', data })} />;

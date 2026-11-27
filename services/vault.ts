@@ -12,12 +12,23 @@ import {
 } from './crypto';
 import { parseBackup, storageService } from './storage';
 
+/** La llave del dispositivo ya no existe (el navegador borró los datos del sitio). */
+export class DeviceKeyMissingError extends Error {
+  constructor() {
+    super('La llave del dispositivo no está disponible.');
+    this.name = 'DeviceKeyMissingError';
+  }
+}
+
 /**
  * Bóveda local: los datos viven cifrados en localStorage.
  * La clave derivada del PIN solo existe en memoria mientras la app está desbloqueada.
  */
 
 const VAULT_KEY = 'nappy_vault_v1';
+/** Bóveda sin PIN: cifrada con una llave no extraíble guardada en IndexedDB. */
+const DEVICE_VAULT_KEY = 'nappy_vault_dev_v1';
+const IDB_NAME = 'nappy_dk';
 const PLAIN_KEYS = ['potty_tracker_v2', 'potty_tracker_v1'];
 
 interface Session {
@@ -26,6 +37,8 @@ interface Session {
   iter: number;
   /** PIN en memoria mientras la bóveda está abierta. */
   secret?: string;
+  /** Bóveda sin PIN (llave del dispositivo). */
+  device?: boolean;
 }
 
 let session: Session | null = null;
@@ -42,7 +55,54 @@ const readBlob = (): EncryptedBlob | null => {
   }
 };
 
-export const vaultExists = (): boolean => readBlob() !== null;
+const readDeviceBlob = (): EncryptedBlob | null => {
+  try {
+    const raw = localStorage.getItem(DEVICE_VAULT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return isEncryptedBlob(parsed) && parsed.purpose === 'vault' ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+
+export type VaultMode = 'pin' | 'device' | null;
+/** 'pin' = protegida con PIN; 'device' = sin PIN (llave del dispositivo); null = no hay datos. */
+export const vaultMode = (): VaultMode => (readBlob() ? 'pin' : readDeviceBlob() ? 'device' : null);
+export const vaultExists = (): boolean => vaultMode() !== null;
+/** ¿Tiene PIN configurado? */
+export const hasPin = (): boolean => readBlob() !== null;
+
+const openKeyDb = (): Promise<IDBDatabase> =>
+  new Promise((resolve, reject) => {
+    const r = indexedDB.open(IDB_NAME, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('k');
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+
+/** Llave AES del dispositivo (no extraíble). Con create=false devuelve null si no existe. */
+const deviceKey = async (create: boolean): Promise<CryptoKey | null> => {
+  const db = await openKeyDb();
+  try {
+    const got = await new Promise<CryptoKey | null>((resolve, reject) => {
+      const q = db.transaction('k').objectStore('k').get('main');
+      q.onsuccess = () => resolve((q.result as CryptoKey) ?? null);
+      q.onerror = () => reject(q.error);
+    });
+    if (got || !create) return got;
+    const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    await new Promise<void>((resolve, reject) => {
+      const t = db.transaction('k', 'readwrite');
+      t.objectStore('k').put(key, 'main');
+      t.oncomplete = () => resolve();
+      t.onerror = () => reject(t.error);
+    });
+    return key;
+  } finally {
+    db.close();
+  }
+};
 
 /** ¿Hay datos de versiones anteriores guardados en texto plano? */
 export const hasPlainData = (): boolean => PLAIN_KEYS.some(k => localStorage.getItem(k) !== null);
@@ -56,7 +116,58 @@ const writeBlob = async (data: AppData): Promise<void> => {
   if (!session) throw new Error('La bóveda está bloqueada.');
   const { key, salt, iter } = session;
   const blob = await encryptWithKey(key, JSON.stringify(data), 'vault', salt, iter);
-  localStorage.setItem(VAULT_KEY, JSON.stringify(blob));
+  localStorage.setItem(session.device ? DEVICE_VAULT_KEY : VAULT_KEY, JSON.stringify(blob));
+};
+
+/** Crea la bóveda sin PIN (llave del dispositivo). Verifica que se pueda leer antes de dar el OK. */
+export const createDeviceVault = async (data: AppData): Promise<void> => {
+  const key = await deviceKey(true);
+  if (!key) throw new Error('No se pudo crear la llave del dispositivo.');
+  const salt = randomBytes(16);
+  const previous = session;
+  session = { key, salt, iter: PBKDF2_ITERATIONS, device: true };
+  try {
+    await writeBlob(data);
+    const blob = readDeviceBlob();
+    if (!blob) throw new Error('No se pudo guardar la bóveda.');
+    const back = parseBackup(JSON.parse(await decryptWithKey(key, blob)));
+    if (!back) throw new Error('La verificación de la bóveda falló.');
+  } catch (e) {
+    session = previous;
+    throw e;
+  }
+};
+
+/** Abre la bóveda sin PIN. Lanza DeviceKeyMissingError si el navegador borró la llave. */
+export const unlockDeviceVault = async (): Promise<AppData> => {
+  const blob = readDeviceBlob();
+  if (!blob) throw new Error('No hay datos guardados.');
+  const key = await deviceKey(false);
+  if (!key) throw new DeviceKeyMissingError();
+  let text: string;
+  try {
+    text = await decryptWithKey(key, blob);
+  } catch {
+    throw new DeviceKeyMissingError();
+  }
+  const data = parseBackup(JSON.parse(text));
+  if (!data) throw new Error('Los datos guardados no tienen un formato válido.');
+  session = { key, salt: blobSalt(blob), iter: blob.iter, device: true };
+  return data;
+};
+
+/** Pone un PIN a una bóveda sin PIN (re-cifra con el PIN y descarta la versión sin PIN). */
+export const enablePin = async (pin: string, data: AppData): Promise<void> => {
+  await writeChain;
+  await createVault(pin, data);
+  localStorage.removeItem(DEVICE_VAULT_KEY);
+};
+
+/** Saca el PIN: pasa los datos a la bóveda sin PIN. El que llama verifica el PIN actual antes. */
+export const disablePin = async (data: AppData): Promise<void> => {
+  await writeChain;
+  await createDeviceVault(data);
+  localStorage.removeItem(VAULT_KEY);
 };
 
 /** Crea la bóveda con un PIN nuevo (o la reemplaza). Verifica que se pueda leer antes de dar el OK. */
@@ -131,6 +242,8 @@ export const removePlainData = (): void => {
 export const wipeAll = (): void => {
   lockVault();
   localStorage.removeItem(VAULT_KEY);
+  localStorage.removeItem(DEVICE_VAULT_KEY);
+  try { indexedDB.deleteDatabase(IDB_NAME); } catch { /* sin IndexedDB */ }
   removePlainData();
 };
 

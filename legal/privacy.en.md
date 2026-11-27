@@ -21,7 +21,7 @@ This data can reveal information about a **child's health and development**, whi
 
 ## 3. Where it is stored
 
-- **Only on your device**, in the browser's local storage, **encrypted** (AES-256-GCM, with a key derived from your PIN or password using PBKDF2). The key only lives in memory while the app is unlocked.
+- **Only on your device**, in the browser's local storage, **encrypted** (AES-256-GCM, with a key derived from your PIN or password using PBKDF2, if you choose to use a PIN). The key only lives in memory while the app is unlocked. If you choose not to use a PIN, the data is encrypted with a key stored in your device's browser.
 - **I do not receive, see or have any way to recover** this data or your PIN.
 - The app locks itself after a period of inactivity (configurable).
 
@@ -65,7 +65,7 @@ Nappy is for adults. The child's data is entered by their mother, father, guardi
 
 ## 9. Security
 
-Encryption protects your data if someone accesses your device without your PIN, but no measure is infallible. Choose a PIN that is not obvious, keep your device and browser up to date and take care of the files you export. A device with malicious software, or someone who knows your PIN, can expose the data.
+With a PIN, encryption protects your data if someone accesses your device without it; without a PIN, anyone using your unlocked device can open Nappy. No measure is infallible. If you use a PIN, choose one that is not obvious; keep your device and browser up to date and take care of the files you export. A device with malicious software, or someone who knows your PIN, can expose the data.
 
 ## 10. Changes
 

@@ -26,8 +26,8 @@ What the app shows, including statistics and reports, is only an aid to organize
 
 ## 5. Your data lives on your device
 
-- Nappy has no accounts and no servers where your records are stored. They are saved in your device's browser storage, encrypted with your PIN or password. **I have no access to them.**
-- For that reason I cannot recover your PIN or restore deleted data. **If you forget your PIN and have no backup, the data is lost.**
+- Nappy has no accounts and no servers where your records are stored. They are saved in your device's browser storage, encrypted (with your PIN or password if you choose one; otherwise with a key stored in the browser). **I have no access to them.**
+- For that reason I cannot recover your PIN or restore deleted data. **If you use a PIN and forget it, or if the browser data is cleared, and you have no backup, the data is lost.**
 - Data can also be lost if you clear the browser or site data, switch devices, or the browser frees up space. Making backups (Settings → Data and backup) is your responsibility. The app reminds you, but that reminder may fail.
 - Protect your PIN and your device: anyone who knows them can see the data.
 
