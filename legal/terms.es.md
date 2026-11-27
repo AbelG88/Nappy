@@ -52,11 +52,11 @@ Podés escribirme desde Ajustes → Contacto para consultar por una versión per
 
 ## 9. Código abierto y licencia
 
-El código de Nappy es abierto, bajo licencia **MIT**: podés usarlo, copiarlo, modificarlo y distribuirlo según esa licencia, conservando el aviso de copyright (© 2026 Abel García). El texto completo está en el repositorio (github.com/AbelG88/Nappy) y en Ajustes → Legal.
+El código de Nappy es público, bajo licencia **PolyForm Noncommercial 1.0.0**: podés usarlo, copiarlo, modificarlo y distribuirlo gratis para fines no comerciales, conservando el aviso de copyright (© 2026 Abel García). No podés venderlo ni usarlo para ganar dinero. El texto completo está en el repositorio (github.com/AbelG88/Nappy) y en Ajustes → Legal.
 
 Nappy usa librerías de terceros, cada una con su propia licencia; la lista está en Ajustes → Legal.
 
-La licencia MIT no te autoriza a presentar una copia modificada como la app oficial. Te pido que no uses el nombre "Nappy" ni su ícono de una forma que lleve a confusión sobre quién la ofrece.
+La licencia no te autoriza a presentar una copia modificada como la app oficial. Te pido que no uses el nombre "Nappy" ni su ícono de una forma que lleve a confusión sobre quién la ofrece.
 
 ## 10. Servicios de terceros
 

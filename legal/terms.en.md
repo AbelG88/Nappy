@@ -52,11 +52,11 @@ You can write to me from Settings → Contact to ask about a customized version 
 
 ## 9. Open source and license
 
-Nappy's code is open source under the **MIT** license: you may use, copy, modify and distribute it under that license, keeping the copyright notice (© 2026 Abel García). The full text is in the repository (github.com/AbelG88/Nappy) and in Settings → Legal.
+Nappy's code is public under the **PolyForm Noncommercial 1.0.0** license: you may use, copy, modify and distribute it for free for noncommercial purposes, keeping the copyright notice (© 2026 Abel García). You may not sell it or use it to make money. The full text is in the repository (github.com/AbelG88/Nappy) and in Settings → Legal.
 
 Nappy uses third-party libraries, each under its own license; the list is in Settings → Legal.
 
-The MIT license does not authorize you to present a modified copy as the official app. I ask that you do not use the name "Nappy" or its icon in a way that causes confusion about who provides it.
+The license does not authorize you to present a modified copy as the official app. I ask that you do not use the name "Nappy" or its icon in a way that causes confusion about who provides it.
 
 ## 10. Third-party services
 

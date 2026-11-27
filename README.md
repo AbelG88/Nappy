@@ -52,7 +52,7 @@ React 19, Vite 6, TypeScript, Tailwind (CDN), lucide-react, recharts, jsPDF + js
 
 ## Legal
 
-- Licencia del código: [MIT](LICENSE) © 2026 Abel García.
+- Licencia del código: [PolyForm Noncommercial 1.0.0](LICENSE) (uso no comercial) © 2026 Abel García.
 - Licencias de las librerías de terceros: `public/third-party-licenses.txt` (se regenera con `npm run licenses`).
 - Textos legales (español e inglés) en [`legal/`](legal): términos y condiciones, política de privacidad y aviso médico. La app pide aceptarlos al empezar; si se cambia `LEGAL_VERSION` en `services/legal.ts`, se vuelven a pedir.
 - Son borradores redactados sin asesoramiento de un abogado: conviene que los revise un profesional antes de publicar a gran escala.

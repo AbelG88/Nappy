@@ -580,7 +580,7 @@ const Settings: React.FC<SettingsProps> = ({
           Licencias de terceros
         </a>
         <a href="https://github.com/AbelG88/Nappy/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" className="block bg-white border border-slate-200 rounded-2xl px-4 py-3 text-sm font-bold text-slate-700">
-          Licencia de Nappy (MIT)
+          Licencia de Nappy (uso no comercial)
         </a>
       </div>
       {legalDoc && <LegalViewer doc={legalDoc} onClose={() => setLegalDoc(null)} />}
@@ -602,7 +602,7 @@ const Settings: React.FC<SettingsProps> = ({
           </a>
         </div>
         <p className="text-[9px] text-slate-300 font-medium">Hecho con ❤️ para familias en movimiento</p>
-        <p className="text-[9px] text-slate-300 font-medium">© 2026 Abel García · MIT</p>
+        <p className="text-[9px] text-slate-300 font-medium">© 2026 Abel García · PolyForm NC</p>
       </div>
     </div>
   );
