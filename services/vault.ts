@@ -161,15 +161,15 @@ export const secretIsNumeric = (): boolean => {
 
 /** Minutos en segundo plano antes de volver a pedir el PIN (0 = nunca). */
 const AUTOLOCK_KEY = 'nappy_autolock_min';
-export const AUTOLOCK_OPTIONS = [0, 1, 5, 15] as const;
+export const AUTOLOCK_OPTIONS = [0, 1, 5, 10, 15] as const;
 export const getAutoLockMinutes = (): number => {
   try {
     const v = localStorage.getItem(AUTOLOCK_KEY);
-    if (v === null) return 5;
+    if (v === null) return 10;
     const n = parseInt(v, 10);
-    return (AUTOLOCK_OPTIONS as readonly number[]).includes(n) ? n : 5;
+    return (AUTOLOCK_OPTIONS as readonly number[]).includes(n) ? n : 10;
   } catch {
-    return 5;
+    return 10;
   }
 };
 export const setAutoLockMinutes = (n: number): void => {
