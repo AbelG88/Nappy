@@ -19,6 +19,21 @@ const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 
 const newId = () => `st-${Math.random().toString(36).slice(2, 8)}`;
 
+/** Pictos sugeridos para la rutina del baño. */
+const PICTO_OPTIONS = ['🚶', '🚽', '👖', '🩲', '💧', '💩', '🧻', '🌊', '🧼', '🙌', '🚰', '🧴', '👕', '🪥', '👏', '⭐', '🎉', '🏆'];
+
+/** Último carácter visible (un emoji compuesto cuenta como uno). */
+const lastGrapheme = (text: string): string => {
+  const t = text.trim();
+  if (!t) return '';
+  const Seg = (Intl as any).Segmenter;
+  if (Seg) {
+    const parts = Array.from(new Seg('es', { granularity: 'grapheme' }).segment(t), (x: any) => x.segment as string);
+    return parts[parts.length - 1] ?? '';
+  }
+  return [...t].slice(-1).join('');
+};
+
 const StepImage: React.FC<{ id: string; label: string }> = ({ id, label }) => {
   const { url, missing } = useMediaUrl(id);
   if (missing) return <span className="text-[10px] font-bold text-rose-500">Foto no encontrada</span>;
@@ -40,6 +55,8 @@ const RoutineSettings: React.FC<RoutineSettingsProps> = ({ value, onChange, onPr
   const [target, setTarget] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [pickerFor, setPickerFor] = useState<string | null>(null);
+  const [customPicto, setCustomPicto] = useState('');
 
   const setSteps = (next: RoutineStep[]) => onChange({ routine: next });
   const update = (id: string, patch: Partial<RoutineStep>) => setSteps(steps.map(s => (s.id === id ? { ...s, ...patch } : s)));
@@ -181,12 +198,14 @@ const RoutineSettings: React.FC<RoutineSettingsProps> = ({ value, onChange, onPr
                     className="w-5 h-5 accent-blue-600 shrink-0"
                     aria-label={`Mostrar el paso ${s.label}`}
                   />
-                  <input
-                    value={s.emoji}
-                    onChange={e => update(s.id, { emoji: [...e.target.value].slice(-2).join('') || '⭐' })}
-                    className="w-11 text-center bg-slate-50 border border-slate-200 rounded-xl py-2 text-lg"
-                    aria-label="Dibujo del paso"
-                  />
+                  <button
+                    type="button"
+                    onClick={() => { setPickerFor(p => (p === s.id ? null : s.id)); setCustomPicto(''); }}
+                    className={`w-11 h-11 shrink-0 text-center rounded-xl text-xl border ${pickerFor === s.id ? 'bg-blue-50 border-blue-400' : 'bg-slate-50 border-slate-200'}`}
+                    aria-label="Elegir el picto del paso"
+                  >
+                    {s.emoji}
+                  </button>
                   <input
                     value={s.label}
                     onChange={e => update(s.id, { label: e.target.value })}
@@ -205,6 +224,34 @@ const RoutineSettings: React.FC<RoutineSettingsProps> = ({ value, onChange, onPr
                     <Trash2 size={16} />
                   </button>
                 </div>
+                {pickerFor === s.id && (
+                  <div className="ml-7 p-2 bg-slate-50 border border-slate-100 rounded-2xl space-y-2">
+                    <div className="grid grid-cols-6 gap-1">
+                      {PICTO_OPTIONS.map(e => (
+                        <button
+                          key={e}
+                          type="button"
+                          onClick={() => { update(s.id, { emoji: e }); setPickerFor(null); }}
+                          className={`h-10 rounded-xl text-xl ${s.emoji === e ? 'bg-blue-100' : 'bg-white active:bg-blue-50'}`}
+                          aria-label={`Picto ${e}`}
+                        >
+                          {e}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      value={customPicto}
+                      onChange={e => {
+                        const g = lastGrapheme(e.target.value);
+                        setCustomPicto(g);
+                        if (g) update(s.id, { emoji: g });
+                      }}
+                      placeholder="Otro: escribí un emoji"
+                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm"
+                      aria-label="Otro picto"
+                    />
+                  </div>
+                )}
                 <div className="flex items-center gap-3 pl-7">
                   {s.imageId ? (
                     <>
