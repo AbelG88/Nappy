@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Image as ImageIcon, Play, Plus, RotateCcw, Trash2, Video, X } from 'lucide-react';
 import { Profile, RoutineStep } from '../types';
-import { ROUTINE_MODES, defaultRoutine } from '../services/routine';
+import { MAX_PICTOS, ROUTINE_MODES, addPicto, defaultRoutine, pictosOf, removePicto } from '../services/routine';
 import { MAX_MEDIA_BYTES, deleteMedia, saveMedia } from '../services/media';
 import { useMediaUrl } from './useMediaUrl';
 import Chip from './Chip';
@@ -20,19 +20,7 @@ const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const newId = () => `st-${Math.random().toString(36).slice(2, 8)}`;
 
 /** Pictos sugeridos para la rutina del baño. */
-const PICTO_OPTIONS = ['🚶', '🚽', '👖', '🩲', '💧', '💩', '🧻', '🌊', '🧼', '🙌', '🚰', '🧴', '👕', '🪥', '👏', '⭐', '🎉', '🏆'];
-
-/** Último carácter visible (un emoji compuesto cuenta como uno). */
-const lastGrapheme = (text: string): string => {
-  const t = text.trim();
-  if (!t) return '';
-  const Seg = (Intl as any).Segmenter;
-  if (Seg) {
-    const parts = Array.from(new Seg('es', { granularity: 'grapheme' }).segment(t), (x: any) => x.segment as string);
-    return parts[parts.length - 1] ?? '';
-  }
-  return [...t].slice(-1).join('');
-};
+const PICTO_OPTIONS = ['🚶', '🚽', '👖', '🩲', '⬇️', '⬆️', '👉', '👇', '💧', '💩', '🧻', '🌊', '🧼', '🙌', '🚰', '🧴', '👕', '🪥', '👏', '⭐', '🎉', '🏆', '✅', '❤️'];
 
 const StepImage: React.FC<{ id: string; label: string }> = ({ id, label }) => {
   const { url, missing } = useMediaUrl(id);
@@ -201,8 +189,8 @@ const RoutineSettings: React.FC<RoutineSettingsProps> = ({ value, onChange, onPr
                   <button
                     type="button"
                     onClick={() => { setPickerFor(p => (p === s.id ? null : s.id)); setCustomPicto(''); }}
-                    className={`w-11 h-11 shrink-0 text-center rounded-xl text-xl border ${pickerFor === s.id ? 'bg-blue-50 border-blue-400' : 'bg-slate-50 border-slate-200'}`}
-                    aria-label="Elegir el picto del paso"
+                    className={`min-w-11 h-11 px-1.5 shrink-0 text-center rounded-xl text-lg border whitespace-nowrap ${pickerFor === s.id ? 'bg-blue-50 border-blue-400' : 'bg-slate-50 border-slate-200'}`}
+                    aria-label="Elegir los pictos del paso"
                   >
                     {s.emoji}
                   </button>
@@ -224,34 +212,62 @@ const RoutineSettings: React.FC<RoutineSettingsProps> = ({ value, onChange, onPr
                     <Trash2 size={16} />
                   </button>
                 </div>
-                {pickerFor === s.id && (
-                  <div className="ml-7 p-2 bg-slate-50 border border-slate-100 rounded-2xl space-y-2">
-                    <div className="grid grid-cols-6 gap-1">
-                      {PICTO_OPTIONS.map(e => (
-                        <button
-                          key={e}
-                          type="button"
-                          onClick={() => { update(s.id, { emoji: e }); setPickerFor(null); }}
-                          className={`h-10 rounded-xl text-xl ${s.emoji === e ? 'bg-blue-100' : 'bg-white active:bg-blue-50'}`}
-                          aria-label={`Picto ${e}`}
-                        >
-                          {e}
-                        </button>
-                      ))}
+                {pickerFor === s.id && (() => {
+                  const list = pictosOf(s.emoji);
+                  const full = list.length >= MAX_PICTOS;
+                  return (
+                    <div className="ml-7 p-2 bg-slate-50 border border-slate-100 rounded-2xl space-y-2">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest mr-1">En este paso</span>
+                        {list.map((p, idx) => (
+                          <button
+                            key={`${p}-${idx}`}
+                            type="button"
+                            onClick={() => update(s.id, { emoji: removePicto(s.emoji, idx) })}
+                            className="flex items-center gap-1 bg-white border border-slate-200 rounded-xl pl-2 pr-1.5 py-1 text-lg"
+                            aria-label={`Quitar el picto ${p}`}
+                          >
+                            {p} <X size={12} className="text-slate-400" />
+                          </button>
+                        ))}
+                      </div>
+                      <p className="text-[11px] text-slate-400">
+                        {full ? `Ya tiene ${MAX_PICTOS} pictos (el máximo). Tocá uno de arriba para quitarlo.` : 'Tocá para sumar un picto (hasta 3 por paso).'}
+                      </p>
+                      <div className="grid grid-cols-6 gap-1">
+                        {PICTO_OPTIONS.map(e => (
+                          <button
+                            key={e}
+                            type="button"
+                            disabled={full}
+                            onClick={() => update(s.id, { emoji: addPicto(s.emoji, e) })}
+                            className="h-10 rounded-xl text-xl bg-white active:bg-blue-50 disabled:opacity-30"
+                            aria-label={`Sumar el picto ${e}`}
+                          >
+                            {e}
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        value={customPicto}
+                        disabled={full}
+                        onChange={e => {
+                          const typed = pictosOf(e.target.value);
+                          if (typed.length) {
+                            update(s.id, { emoji: addPicto(s.emoji, typed[typed.length - 1]) });
+                            setCustomPicto('');
+                          } else {
+                            setCustomPicto(e.target.value);
+                          }
+                        }}
+                        placeholder="Otro: escribí un emoji"
+                        className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm disabled:opacity-40"
+                        aria-label="Sumar otro picto"
+                      />
+                      <button type="button" onClick={() => setPickerFor(null)} className="text-xs font-bold text-blue-600">Listo</button>
                     </div>
-                    <input
-                      value={customPicto}
-                      onChange={e => {
-                        const g = lastGrapheme(e.target.value);
-                        setCustomPicto(g);
-                        if (g) update(s.id, { emoji: g });
-                      }}
-                      placeholder="Otro: escribí un emoji"
-                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm"
-                      aria-label="Otro picto"
-                    />
-                  </div>
-                )}
+                  );
+                })()}
                 <div className="flex items-center gap-3 pl-7">
                   {s.imageId ? (
                     <>

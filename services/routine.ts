@@ -1,14 +1,48 @@
 import { RoutineMode, RoutineStep } from '../types';
 
 /** Pasos de fábrica de la rutina de pictos. Cada uno puede llevar una foto propia en lugar del dibujo. */
+/** Máximo de pictos por paso (más no se distinguen en pantalla). */
+export const MAX_PICTOS = 3;
+
+/**
+ * Separa un texto en pictos (caracteres visibles): un emoji compuesto como ⬇️ o 👍🏽 cuenta como uno.
+ * Se ignoran espacios.
+ */
+export const pictosOf = (text: string): string[] => {
+  const t = (text ?? '').replace(/\s+/g, '');
+  if (!t) return [];
+  const Seg = (Intl as any).Segmenter;
+  if (Seg) return Array.from(new Seg('es', { granularity: 'grapheme' }).segment(t), (x: any) => x.segment as string);
+  // Sin Segmenter: une variaciones, tonos de piel y uniones (ZWJ) al carácter anterior.
+  const out: string[] = [];
+  for (const ch of t) {
+    const join = /[\u200d\ufe0f\u20e3]|[\u{1f3fb}-\u{1f3ff}]/u.test(ch) || out[out.length - 1]?.endsWith('\u200d');
+    if (join && out.length) out[out.length - 1] += ch;
+    else out.push(ch);
+  }
+  return out;
+};
+
+/** Suma un picto al paso (hasta MAX_PICTOS). */
+export const addPicto = (emoji: string, picto: string): string => {
+  const list = pictosOf(emoji);
+  return list.length >= MAX_PICTOS ? emoji : [...list, ...pictosOf(picto).slice(0, 1)].join('');
+};
+
+/** Quita el picto en la posición `index`; si no queda ninguno, vuelve la estrella. */
+export const removePicto = (emoji: string, index: number): string => {
+  const list = pictosOf(emoji).filter((_, i) => i !== index);
+  return list.length ? list.join('') : '⭐';
+};
+
 export const DEFAULT_ROUTINE: RoutineStep[] = [
   { id: 'go', emoji: '🚶', label: 'Vamos al baño', enabled: true },
-  { id: 'pants', emoji: '👖', label: 'Bajamos el pantalón', enabled: true },
+  { id: 'pants', emoji: '⬇️👖', label: 'Bajamos el pantalón', enabled: true },
   { id: 'sit', emoji: '🚽', label: 'Nos sentamos en el inodoro', enabled: true },
   { id: 'do', emoji: '💧', label: 'Hacemos pis o caca', enabled: true },
   { id: 'wipe', emoji: '🧻', label: 'Nos limpiamos', enabled: true },
-  { id: 'flush', emoji: '🌊', label: 'Tiramos la cadena', enabled: true },
-  { id: 'wash', emoji: '🧼', label: 'Nos lavamos las manos', enabled: true },
+  { id: 'flush', emoji: '👉🚽', label: 'Tiramos la cadena', enabled: true },
+  { id: 'wash', emoji: '🧼🙌', label: 'Nos lavamos las manos', enabled: true },
 ];
 
 export const defaultRoutine = (): RoutineStep[] => DEFAULT_ROUTINE.map(s => ({ ...s }));
@@ -26,6 +60,12 @@ export const withRoutineDefaults = (raw: unknown): RoutineStep[] => {
     if (s.id === 'sit' && emoji === '🪑') emoji = '🚽';
     if (s.id === 'sit' && label === 'Nos sentamos') label = 'Nos sentamos en el inodoro';
     if (s.id === 'go' && emoji === '🚽') emoji = '🚶';
+    // Los pasos de fábrica de la 1.3.0 tenían un solo picto: se completan como en los nuevos.
+    if (s.id === 'pants' && emoji === '👖') emoji = '⬇️👖';
+    if (s.id === 'flush' && emoji === '🌊') emoji = '👉🚽';
+    if (s.id === 'wash' && emoji === '🧼') emoji = '🧼🙌';
+    // Pictos rotos por la versión anterior (se cortaba un emoji compuesto a la mitad).
+    emoji = pictosOf(emoji).filter(p => !/^[\u200d\ufe0f\u20e3]+$/.test(p)).slice(0, MAX_PICTOS).join('') || '⭐';
     return {
       id: s.id,
       emoji,

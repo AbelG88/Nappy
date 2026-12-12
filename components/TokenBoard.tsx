@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ChevronDown, Minus, Plus, Trash2, X } from 'lucide-react';
 import { Reward, TokenEconomy } from '../types';
 import { applyTokens, nextReward, redeemReward } from '../services/tokens';
+import { pictosOf } from '../services/routine';
 
 interface TokenBoardProps {
   tokens: TokenEconomy;
@@ -176,7 +177,7 @@ const TokenBoard: React.FC<TokenBoardProps> = ({ tokens, childName, onChange, on
                   <div key={r.id} className="flex items-center gap-2">
                     <input
                       value={r.emoji}
-                      onChange={e => updateReward(r.id, { emoji: [...e.target.value].slice(-2).join('') || '🎁' })}
+                      onChange={e => updateReward(r.id, { emoji: pictosOf(e.target.value).slice(-1).join('') || '🎁' })}
                       className="w-11 text-center bg-slate-50 border border-slate-200 rounded-xl py-2 text-lg"
                       aria-label="Dibujo del premio"
                     />

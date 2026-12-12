@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, Check, RotateCcw, X } from 'lucide-react';
 import { RoutineMode, RoutineStep } from '../types';
-import { activeSteps } from '../services/routine';
+import { activeSteps, pictosOf } from '../services/routine';
 import { useMediaUrl } from './useMediaUrl';
 
 interface RoutinePlayerProps {
@@ -28,7 +28,20 @@ const speak = (text: string) => {
   } catch { /* sin voz */ }
 };
 
-/** El picto del paso: la foto propia si hay, si no el dibujo. */
+/** Uno o más pictos uno al lado del otro; el tamaño se achica según cuántos sean. */
+const PictoRow: React.FC<{ emoji: string }> = ({ emoji }) => {
+  const list = pictosOf(emoji);
+  const size = list.length >= 3 ? 'text-[4.5rem]' : list.length === 2 ? 'text-[6.5rem]' : 'text-[9rem]';
+  return (
+    <div className="flex items-center justify-center gap-3 px-4 select-none" aria-hidden>
+      {list.map((p, i) => (
+        <span key={`${p}-${i}`} className={`${size} leading-none animate-bounce`} style={{ animationDelay: `${i * 150}ms` }}>{p}</span>
+      ))}
+    </div>
+  );
+};
+
+/** El picto del paso: la foto propia si hay, si no los dibujos. */
 const Picto: React.FC<{ step: RoutineStep; replayKey: number }> = ({ step, replayKey }) => {
   const { url } = useMediaUrl(step.imageId);
   useEffect(() => { speak(step.label); }, [step.id, step.label, replayKey]);
@@ -37,7 +50,7 @@ const Picto: React.FC<{ step: RoutineStep; replayKey: number }> = ({ step, repla
       {step.imageId && url ? (
         <img src={url} alt={step.label} className="w-full h-full object-contain animate-in zoom-in-95 duration-300" />
       ) : (
-        <span className="text-[9rem] leading-none animate-bounce select-none" aria-hidden>{step.emoji}</span>
+        <PictoRow emoji={step.emoji} />
       )}
     </div>
   );

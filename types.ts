@@ -44,6 +44,7 @@ export interface Reminders {
 /** Un paso de la rutina de pictos: un dibujo (emoji) o una foto propia, y su nombre. */
 export interface RoutineStep {
   id: string;
+  /** Uno o más pictos (emojis) seguidos, por ejemplo "⬇️👖". Ver `pictosOf`. */
   emoji: string;
   label: string;
   /** Foto o imagen propia cargada por el adulto, guardada solo en este celular (no viaja en los backups). */

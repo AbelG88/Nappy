@@ -99,3 +99,27 @@ test('el paso de sentarse es el inodoro, también en rutinas guardadas con la si
   assert.equal(old[1].label, 'Nos sentamos en el inodoro');
   assert.equal(old[2].emoji, '🪑'); // un paso propio no se toca
 });
+
+test('varios pictos por paso: se separan bien los emojis compuestos', async () => {
+  const { pictosOf, addPicto, removePicto, MAX_PICTOS } = await import('../services/routine');
+  assert.deepEqual(pictosOf('⬇️👖'), ['⬇️', '👖']);
+  assert.deepEqual(pictosOf('👉🏽🚽'), ['👉🏽', '🚽']);
+  assert.equal(addPicto('⬇️', '👖'), '⬇️👖');
+  assert.equal(addPicto('🧼🙌🚰', '⭐'), '🧼🙌🚰'); // máximo 3
+  assert.equal(MAX_PICTOS, 3);
+  assert.equal(removePicto('⬇️👖', 0), '👖');
+  assert.equal(removePicto('👖', 0), '⭐');
+});
+
+test('pasos de fábrica con dos pictos y arreglo de pictos rotos', () => {
+  assert.equal(DEFAULT_ROUTINE.find(s => s.id === 'pants')!.emoji, '⬇️👖');
+  assert.equal(DEFAULT_ROUTINE.find(s => s.id === 'flush')!.emoji, '👉🚽');
+  const fixed = withRoutineDefaults([
+    { id: 'pants', emoji: '👖', label: 'x', enabled: true },
+    { id: 'flush', emoji: '🌊', label: 'x', enabled: true },
+    { id: 'mine', emoji: '️👖', label: 'roto', enabled: true },
+  ]);
+  assert.equal(fixed[0].emoji, '⬇️👖');
+  assert.equal(fixed[1].emoji, '👉🚽');
+  assert.equal(fixed[2].emoji, '👖');
+});
