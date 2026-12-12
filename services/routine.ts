@@ -1,18 +1,23 @@
 import { RoutineMode, RoutineStep } from '../types';
 
-/** Pasos de fábrica de la rutina de pictos. Cada uno puede llevar una foto propia en lugar del dibujo. */
 /** Máximo de pictos por paso (más no se distinguen en pantalla). */
 export const MAX_PICTOS = 3;
 
+/** Partes de un emoji que no se ven solas: tono de piel, variación, unión (ZWJ), tecla. Sueltas se ven como un cuadrado. */
+const LONE_MODIFIER = /^[\u200d\ufe0f\ufe0e\u20e3\u{1f3fb}-\u{1f3ff}]+$/u;
+
 /**
  * Separa un texto en pictos (caracteres visibles): un emoji compuesto como ⬇️ o 👍🏽 cuenta como uno.
- * Se ignoran espacios.
+ * Se ignoran espacios y los modificadores sueltos (por ejemplo un tono de piel solo, que se ve como un cuadrado).
  */
 export const pictosOf = (text: string): string[] => {
   const t = (text ?? '').replace(/\s+/g, '');
   if (!t) return [];
   const Seg = (Intl as any).Segmenter;
-  if (Seg) return Array.from(new Seg('es', { granularity: 'grapheme' }).segment(t), (x: any) => x.segment as string);
+  if (Seg) {
+    return Array.from(new Seg('es', { granularity: 'grapheme' }).segment(t), (x: any) => x.segment as string)
+      .filter(p => !LONE_MODIFIER.test(p));
+  }
   // Sin Segmenter: une variaciones, tonos de piel y uniones (ZWJ) al carácter anterior.
   const out: string[] = [];
   for (const ch of t) {
@@ -20,13 +25,13 @@ export const pictosOf = (text: string): string[] => {
     if (join && out.length) out[out.length - 1] += ch;
     else out.push(ch);
   }
-  return out;
+  return out.filter(p => !LONE_MODIFIER.test(p));
 };
 
-/** Suma un picto al paso (hasta MAX_PICTOS). */
+/** Suma uno o más pictos al paso (hasta MAX_PICTOS en total). */
 export const addPicto = (emoji: string, picto: string): string => {
   const list = pictosOf(emoji);
-  return list.length >= MAX_PICTOS ? emoji : [...list, ...pictosOf(picto).slice(0, 1)].join('');
+  return [...list, ...pictosOf(picto)].slice(0, Math.max(MAX_PICTOS, list.length)).join('') || '⭐';
 };
 
 /** Quita el picto en la posición `index`; si no queda ninguno, vuelve la estrella. */
@@ -65,7 +70,7 @@ export const withRoutineDefaults = (raw: unknown): RoutineStep[] => {
     if (s.id === 'flush' && emoji === '🌊') emoji = '👉🚽';
     if (s.id === 'wash' && emoji === '🧼') emoji = '🧼🙌';
     // Pictos rotos por la versión anterior (se cortaba un emoji compuesto a la mitad).
-    emoji = pictosOf(emoji).filter(p => !/^[\u200d\ufe0f\u20e3]+$/.test(p)).slice(0, MAX_PICTOS).join('') || '⭐';
+    emoji = pictosOf(emoji).slice(0, MAX_PICTOS).join('') || '⭐';
     return {
       id: s.id,
       emoji,

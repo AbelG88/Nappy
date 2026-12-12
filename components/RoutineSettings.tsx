@@ -248,22 +248,31 @@ const RoutineSettings: React.FC<RoutineSettingsProps> = ({ value, onChange, onPr
                           </button>
                         ))}
                       </div>
-                      <input
-                        value={customPicto}
-                        disabled={full}
-                        onChange={e => {
-                          const typed = pictosOf(e.target.value);
-                          if (typed.length) {
-                            update(s.id, { emoji: addPicto(s.emoji, typed[typed.length - 1]) });
-                            setCustomPicto('');
-                          } else {
-                            setCustomPicto(e.target.value);
-                          }
-                        }}
-                        placeholder="Otro: escribí un emoji"
-                        className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm disabled:opacity-40"
-                        aria-label="Sumar otro picto"
-                      />
+                      <div className="flex gap-2">
+                        <input
+                          value={customPicto}
+                          disabled={full}
+                          onChange={e => setCustomPicto(e.target.value)}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter' && pictosOf(customPicto).length) {
+                              e.preventDefault();
+                              update(s.id, { emoji: addPicto(s.emoji, customPicto) });
+                              setCustomPicto('');
+                            }
+                          }}
+                          placeholder="Otro: escribí un emoji"
+                          className="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm disabled:opacity-40"
+                          aria-label="Otro picto"
+                        />
+                        <button
+                          type="button"
+                          disabled={full || pictosOf(customPicto).length === 0}
+                          onClick={() => { update(s.id, { emoji: addPicto(s.emoji, customPicto) }); setCustomPicto(''); }}
+                          className="px-3 rounded-xl bg-blue-600 text-white text-xs font-black disabled:opacity-30"
+                        >
+                          Sumar
+                        </button>
+                      </div>
                       <button type="button" onClick={() => setPickerFor(null)} className="text-xs font-bold text-blue-600">Listo</button>
                     </div>
                   );

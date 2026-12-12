@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, Check, RotateCcw, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, RotateCcw, Volume2, X } from 'lucide-react';
 import { RoutineMode, RoutineStep } from '../types';
 import { activeSteps, pictosOf } from '../services/routine';
 import { useMediaUrl } from './useMediaUrl';
@@ -56,7 +56,7 @@ const Picto: React.FC<{ step: RoutineStep; replayKey: number }> = ({ step, repla
   );
 };
 
-const Celebration: React.FC<{ childName: string; rewardTokens: number; onDone: () => void }> = ({ childName, rewardTokens, onDone }) => {
+const Celebration: React.FC<{ childName: string; rewardTokens: number; onDone: () => void; onBack: () => void }> = ({ childName, rewardTokens, onDone, onBack }) => {
   useEffect(() => { speak(`¡Muy bien, ${childName}!`); }, [childName]);
   return (
     <div className="flex-1 flex flex-col items-center justify-center text-center space-y-6">
@@ -72,6 +72,9 @@ const Celebration: React.FC<{ childName: string; rewardTokens: number; onDone: (
         className="w-full max-w-sm bg-white text-indigo-600 font-black text-xl py-5 rounded-3xl shadow-xl active:scale-95 transition-transform"
       >
         ¡Terminamos!
+      </button>
+      <button onClick={onBack} className="text-white/80 font-bold text-sm flex items-center gap-1.5">
+        <ArrowLeft size={16} /> Volver al último paso
       </button>
     </div>
   );
@@ -129,7 +132,14 @@ const RoutinePlayer: React.FC<RoutinePlayerProps> = ({ mode, steps, modelVideoId
       <div className="flex items-center justify-between">
         <div className="flex gap-1.5">
           {!useVideo && list.map((s, i) => (
-            <div key={s.id} className={`h-2.5 rounded-full transition-all ${i < index ? 'w-6 bg-white' : i === index ? 'w-10 bg-white' : 'w-6 bg-white/40'}`} />
+            <button
+              key={s.id}
+              onClick={() => { setFinished(false); setIndex(i); setReplay(0); }}
+              className="py-2"
+              aria-label={`Ir al paso ${i + 1}: ${s.label}`}
+            >
+              <div className={`h-2.5 rounded-full transition-all ${i < index ? 'w-6 bg-white' : i === index ? 'w-10 bg-white' : 'w-6 bg-white/40'}`} />
+            </button>
           ))}
         </div>
         <button onClick={() => onClose(done)} className="p-2 text-white/80" aria-label="Cerrar rutina">
@@ -138,7 +148,12 @@ const RoutinePlayer: React.FC<RoutinePlayerProps> = ({ mode, steps, modelVideoId
       </div>
 
       {done ? (
-        <Celebration childName={childName} rewardTokens={rewardTokens} onDone={() => onClose(true)} />
+        <Celebration
+          childName={childName}
+          rewardTokens={rewardTokens}
+          onDone={() => onClose(true)}
+          onBack={() => { setFinished(false); setIndex(Math.max(0, list.length - 1)); setReplay(0); }}
+        />
       ) : useVideo ? (
         video.url ? (
           <ModelVideo url={video.url} onFinished={() => setFinished(true)} />
@@ -154,19 +169,28 @@ const RoutinePlayer: React.FC<RoutinePlayerProps> = ({ mode, steps, modelVideoId
         <div className="flex-1 flex flex-col items-center justify-center gap-6 max-w-md w-full mx-auto">
           <Picto step={list[index]} replayKey={replay} />
           <h2 className="text-3xl font-black text-white text-center drop-shadow leading-tight">{list[index].label}</h2>
-          <div className="w-full grid grid-cols-[auto_1fr] gap-3">
+          <div className="w-full grid grid-cols-[auto_auto_1fr] gap-3">
+            <button
+              onClick={() => { setIndex(i => Math.max(0, i - 1)); setReplay(0); }}
+              disabled={index === 0}
+              className="bg-white/30 text-white p-5 rounded-3xl active:scale-95 transition-transform disabled:opacity-30"
+              aria-label="Paso anterior"
+            >
+              <ArrowLeft size={26} />
+            </button>
             <button
               onClick={() => setReplay(r => r + 1)}
               className="bg-white/30 text-white p-5 rounded-3xl active:scale-95 transition-transform"
               aria-label="Escuchar de nuevo"
             >
-              <RotateCcw size={26} />
+              <Volume2 size={26} />
             </button>
             <button
               onClick={() => { setIndex(i => i + 1); setReplay(0); }}
               className="bg-white text-indigo-600 font-black text-xl py-5 rounded-3xl shadow-xl active:scale-95 transition-transform flex items-center justify-center gap-2"
+              aria-label={index === list.length - 1 ? 'Terminar' : 'Paso siguiente'}
             >
-              ¡Listo! <ArrowRight size={24} />
+              {index === list.length - 1 ? '¡Listo!' : 'Siguiente'} <ArrowRight size={24} />
             </button>
           </div>
         </div>

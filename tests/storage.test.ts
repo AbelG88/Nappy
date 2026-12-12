@@ -123,3 +123,11 @@ test('pasos de fábrica con dos pictos y arreglo de pictos rotos', () => {
   assert.equal(fixed[1].emoji, '👉🚽');
   assert.equal(fixed[2].emoji, '👖');
 });
+
+test('un tono de piel suelto no queda como picto (se veía como un cuadrado)', async () => {
+  const { pictosOf, addPicto } = await import('../services/routine');
+  assert.deepEqual(pictosOf('🏽🚻'), ['🚻']);
+  assert.equal(addPicto('🚻', '🏽'), '🚻');
+  assert.equal(addPicto('🚶', '🚻🧻👖'), '🚶🚻🧻'); // se suman varios de una, hasta 3
+  assert.equal(withRoutineDefaults([{ id: 'go', emoji: '🏼🚻', label: 'Vamos al baño', enabled: true }])[0].emoji, '🚻');
+});

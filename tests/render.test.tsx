@@ -24,7 +24,7 @@ test('tablero de fichas', () => {
 test('rutina de pictos para el peque', () => {
   const html = renderToString(<RoutinePlayer mode="pictos" steps={defaultRoutine()} childName="Mateo" rewardTokens={1} onClose={noop} />);
   assert.match(html, /Vamos al baño/);
-  assert.match(html, /¡Listo!/);
+  assert.match(html, /Siguiente/);
 });
 
 test('ajustes de la rutina y de los recordatorios', () => {
@@ -50,4 +50,11 @@ test('el aviso de backup no pide contraseña', async () => {
   const html = renderToString(<BackupDialog notice onExport={async () => false} onClose={noop} onAcknowledge={noop} onBackupNow={noop} />);
   assert.match(html, /Hacer el backup ahora/);
   assert.doesNotMatch(html, /Contraseña del backup/);
+});
+
+test('la rutina tiene botones para ir atrás y adelante', () => {
+  const html = renderToString(<RoutinePlayer mode="pictos" steps={defaultRoutine()} childName="Mateo" rewardTokens={0} onClose={noop} />);
+  assert.match(html, /Paso anterior/);
+  assert.match(html, /Paso siguiente/);
+  assert.match(html, /Ir al paso 3/);
 });

@@ -75,4 +75,4 @@ export const avatarBg = (sex: Sex): string =>
   sex === 'girl' ? 'bg-pink-100' : sex === 'boy' ? 'bg-sky-100' : 'bg-amber-100';
 
 /** Versión visible en Ajustes y en los mensajes de contacto. */
-export const APP_VERSION = '1.3.1';
+export const APP_VERSION = '1.3.2';
