@@ -16,14 +16,9 @@ interface BackupDialogProps {
   onClose: () => void;
   /** Modo aviso: se llama cuando la persona confirma que entendió. */
   onAcknowledge?: () => void;
-  /** PIN de la sesión (solo en memoria), para usarlo como contraseña del backup sin pedirlo otra vez. */
-  getSessionSecret: () => string | null;
 }
 
-const BackupDialog: React.FC<BackupDialogProps> = ({ notice = false, onExport, onClose, onAcknowledge, getSessionSecret, email }) => {
-  const sessionPin = getSessionSecret();
-  const [samePin, setSamePin] = useState(!!sessionPin);
-  const usingSession = samePin && !!sessionPin;
+const BackupDialog: React.FC<BackupDialogProps> = ({ notice = false, onExport, onClose, onAcknowledge, email }) => {
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [ack, setAck] = useState(false);
@@ -34,15 +29,12 @@ const BackupDialog: React.FC<BackupDialogProps> = ({ notice = false, onExport, o
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (!samePin) {
-      const problem = validateSecret(pw);
-      if (problem) return setError(problem);
-      if (pw !== pw2) return setError('Las contraseñas no coinciden.');
-    }
+    const problem = validateSecret(pw);
+    if (problem) return setError(problem);
+    if (pw !== pw2) return setError('Las contraseñas no coinciden.');
     setBusy(true);
     try {
-      // Con "mismo PIN" se usa el de la sesión (vive solo en memoria y se descarta al bloquear).
-      setDone(await onExport(usingSession ? sessionPin! : pw));
+      setDone(await onExport(pw));
     } catch (err) {
       console.error(err);
       setError('No se pudo crear el backup. Probá de nuevo.');
@@ -68,7 +60,7 @@ const BackupDialog: React.FC<BackupDialogProps> = ({ notice = false, onExport, o
           <p className="text-sm text-slate-500 leading-relaxed">
             {notice ? (
               <>
-                Tus datos viven solo en este celular y están cifrados con tu PIN. Si olvidás el PIN, cambiás de celular o se borra la app,{' '}
+                Tus datos viven solo en este celular. Si cambiás de celular, se borra la app o se borran los datos del navegador,{' '}
                 <b>sin un backup se pierden</b>. Hacelo ahora y guardalo en un lugar seguro (Drive, tu mail, otra persona de confianza).
               </>
             ) : (
@@ -79,36 +71,15 @@ const BackupDialog: React.FC<BackupDialogProps> = ({ notice = false, onExport, o
 
         {!done ? (
           <form onSubmit={submit} className="space-y-4">
-            {sessionPin && (
-              <label className="flex items-start gap-3 text-[12px] text-slate-600 leading-relaxed cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={samePin}
-                  onChange={e => { setSamePin(e.target.checked); setPw(''); setPw2(''); setError(''); }}
-                  className="mt-0.5 w-4 h-4 accent-blue-600 shrink-0"
-                />
-                <span>Usar el mismo PIN / contraseña de la app</span>
-              </label>
-            )}
-            {usingSession ? (
-              <p className="text-[11px] text-slate-400 leading-relaxed">
-                El backup se cifra con tu PIN actual. Si algún día cambiás el PIN, este backup se sigue abriendo con el PIN de hoy.
-              </p>
-            ) : samePin ? (
-              <SecretInput label="Tu PIN o contraseña actual" value={pw} onChange={setPw} passphrase autoComplete="current-password" />
-            ) : (
-              <>
-                <SecretInput label="Contraseña del backup" value={pw} onChange={setPw} passphrase autoComplete="new-password" />
-                <SecretInput label="Repetí la contraseña" value={pw2} onChange={setPw2} passphrase autoComplete="new-password" />
-                <p className="text-[11px] text-slate-400 leading-relaxed">
-                  Anotala: si perdés el PIN y la contraseña del backup, no hay forma de recuperarlo.
-                </p>
-              </>
-            )}
+            <SecretInput label="Contraseña del backup" value={pw} onChange={setPw} passphrase autoComplete="new-password" />
+            <SecretInput label="Repetí la contraseña" value={pw2} onChange={setPw2} passphrase autoComplete="new-password" />
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              Es solo para este archivo, no para entrar a Nappy. Anotala: sin ella el backup no se puede abrir.
+            </p>
             {error && <p className="text-xs font-bold text-rose-500 text-center">{error}</p>}
             <button
               type="submit"
-              disabled={busy || (!usingSession && !pw) || (!samePin && !pw2)}
+              disabled={busy || !pw || !pw2}
               className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-black py-4 rounded-2xl shadow-lg shadow-blue-100 active:scale-95 transition-all flex items-center justify-center gap-2"
             >
               <Download size={18} />
@@ -141,7 +112,7 @@ const BackupDialog: React.FC<BackupDialogProps> = ({ notice = false, onExport, o
           <div className="space-y-3 pt-1">
             <label className="flex items-start gap-3 text-[12px] text-slate-600 leading-relaxed cursor-pointer">
               <input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} className="mt-0.5 w-4 h-4 accent-blue-600 shrink-0" />
-              <span>Entiendo que si olvido el PIN y no tengo un backup, pierdo todos los datos.</span>
+              <span>Entiendo que si cambio de celular o se borran los datos y no tengo un backup, pierdo todos los registros.</span>
             </label>
             <button
               type="button"

@@ -1,4 +1,4 @@
-import { BathroomLog, Profile, ReminderEvent, Reminders } from '../types';
+import { AlarmSound, BathroomLog, Profile, ReminderEvent, Reminders } from '../types';
 
 /** Horarios de fábrica: el aviso suena justo a la hora que se fije (pensada para después de cada evento). */
 export const DEFAULT_EVENTS: ReminderEvent[] = [
@@ -27,7 +27,11 @@ export const defaultReminders = (): Reminders => ({
   intervalMinutes: 120,
   events: DEFAULT_EVENTS.map(e => ({ ...e })),
   firedOn: {},
+  sound: 'estrellita',
 });
+
+const SOUNDS: AlarmSound[] = ['none', 'estrellita', 'campanitas', 'marcha', 'custom'];
+const validSound = (s: unknown): AlarmSound => (SOUNDS.includes(s as AlarmSound) ? (s as AlarmSound) : 'estrellita');
 
 /**
  * Completa lo que falte de los recordatorios guardados. `legacy` son los ajustes globales
@@ -44,6 +48,7 @@ export const withReminderDefaults = (
       ...raw,
       events: Array.isArray(raw.events) && raw.events.length ? raw.events : base.events,
       firedOn: raw.firedOn && typeof raw.firedOn === 'object' ? raw.firedOn : {},
+      sound: validSound(raw.sound),
     };
   }
   if (legacy?.enabled) {

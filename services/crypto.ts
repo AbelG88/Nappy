@@ -1,5 +1,6 @@
 /**
- * Cifrado de Nappy: AES-256-GCM con clave derivada del PIN / contraseña (PBKDF2-SHA256).
+ * Cifrado de Nappy: AES-256-GCM. Para backups (y la bóveda con PIN de versiones anteriores),
+ * la clave se deriva de la contraseña con PBKDF2-SHA256.
  * Todo corre en el dispositivo con Web Crypto; nada sale del celular.
  */
 
@@ -123,12 +124,12 @@ export const decryptWithSecret = async (secret: string, blob: EncryptedBlob): Pr
 
 export const blobSalt = (blob: EncryptedBlob): Uint8Array => fromB64(blob.salt);
 
-/** Reglas mínimas del PIN / contraseña. Devuelve el mensaje de error o null si está bien. */
+/** Reglas mínimas de la contraseña del backup. Devuelve el mensaje de error o null si está bien. */
 export const validateSecret = (secret: string): string | null => {
   if (secret.length < 6) return 'Usá al menos 6 caracteres.';
   if (/^(.)\1+$/.test(secret)) return 'No uses el mismo carácter repetido.';
   if (['123456', '654321', '1234567', '12345678', '123123', '121212'].includes(secret)) {
-    return 'Ese PIN es demasiado fácil de adivinar.';
+    return 'Esa contraseña es demasiado fácil de adivinar.';
   }
   return null;
 };

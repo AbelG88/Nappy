@@ -1,21 +1,28 @@
 import React, { useRef, useState } from 'react';
-import { AlertTriangle, ArrowLeft, Lock, ShieldCheck, Upload } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Lock, Upload } from 'lucide-react';
 import { AppData } from '../types';
-import { EncryptedBlob, WrongSecretError, validateSecret } from '../services/crypto';
+import { EncryptedBlob, WrongSecretError } from '../services/crypto';
 import { storageService } from '../services/storage';
-import { createDeviceVault, createVault, loadPlainData, removePlainData, secretIsNumeric, setSecretKind, unlockVault, wipeAll } from '../services/vault';
+import { createDeviceVault, migratePinVault, secretIsNumeric, unlockVault, wipeAll } from '../services/vault';
 import SecretInput from './SecretInput';
 
-export type LockMode = 'setup' | 'migrate' | 'unlock' | 'nokey';
-/** 'unlock' = abrió con su PIN; 'restore' = datos traídos de un backup; 'fresh' = datos nuevos o migrados. */
-export type UnlockSource = 'unlock' | 'restore' | 'fresh';
+/**
+ * Nappy ya no pide PIN. Esta pantalla solo aparece en dos casos:
+ * - 'legacy-pin': alguien que usaba PIN en una versión anterior lo ingresa una última vez y sus datos
+ *   pasan a abrirse solos (no se pierde nada).
+ * - 'nokey': el navegador borró la llave del dispositivo; se puede restaurar un backup o empezar de cero.
+ */
+export type LockMode = 'legacy-pin' | 'nokey';
 
 interface LockScreenProps {
   mode: LockMode;
-  onUnlocked: (data: AppData, source: UnlockSource) => void;
+  /** Datos listos (ya guardados con la llave del dispositivo). */
+  onUnlocked: (data: AppData) => void;
+  /** Se borró todo: arrancar como primer uso. */
+  onWiped: () => void;
 }
 
-type Step = 'main' | 'forgot' | 'restore-file' | 'restore-pass' | 'restore-newpin' | 'wipe';
+type Step = 'main' | 'forgot' | 'restore-file' | 'restore-pass' | 'wipe';
 
 const Card: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className="min-h-screen bg-blue-50 flex items-center justify-center p-6">
@@ -55,83 +62,34 @@ const LinkButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement>> = ({ c
 const ErrorText: React.FC<{ text: string }> = ({ text }) =>
   text ? <p className="text-xs font-bold text-rose-500 text-center">{text}</p> : null;
 
-const LockScreen: React.FC<LockScreenProps> = ({ mode: initialMode, onUnlocked }) => {
-  const [mode, setMode] = useState<LockMode>(initialMode);
+const LockScreen: React.FC<LockScreenProps> = ({ mode, onUnlocked, onWiped }) => {
   const [step, setStep] = useState<Step>('main');
   const [pin, setPin] = useState('');
-  const [pin2, setPin2] = useState('');
-  const [passphrase, setPassphrase] = useState(false);
-  /** Primer uso: por defecto se entra sin PIN; el PIN se ofrece como opción. */
-  const [wantsPin, setWantsPin] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-
-  const [restored, setRestored] = useState<AppData | null>(null);
   const [backupBlob, setBackupBlob] = useState<EncryptedBlob | null>(null);
   const [backupPass, setBackupPass] = useState('');
   const [wipeText, setWipeText] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const resetFields = () => {
+  const goTo = (s: Step) => {
     setPin('');
-    setPin2('');
     setError('');
     setBackupPass('');
     setWipeText('');
-  };
-
-  const goTo = (s: Step) => {
-    resetFields();
     setStep(s);
   };
 
-  // --- Crear PIN (primer uso, migración o PIN nuevo tras restaurar) ---
-  const submitCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    const problem = validateSecret(pin);
-    if (problem) return setError(problem);
-    if (pin !== pin2) return setError('Los dos PIN no coinciden.');
-    setBusy(true);
-    try {
-      const data = restored ?? loadPlainData();
-      await createVault(pin, data);
-      // Recién ahora, con la bóveda verificada, se borran las copias en texto plano.
-      removePlainData();
-      setSecretKind(passphrase ? 'text' : 'pin');
-      onUnlocked(data, restored ? 'restore' : 'fresh');
-    } catch (err) {
-      console.error(err);
-      setError('No se pudo crear la protección. Probá de nuevo.');
-      setBusy(false);
-    }
-  };
-
-  // --- Entrar sin PIN (llave del dispositivo) ---
-  const submitNoPin = async () => {
-    setError('');
-    setBusy(true);
-    try {
-      const data = restored ?? loadPlainData();
-      await createDeviceVault(data);
-      removePlainData();
-      onUnlocked(data, restored ? 'restore' : 'fresh');
-    } catch (err) {
-      console.error(err);
-      setError('No se pudo guardar. Probá de nuevo.');
-      setBusy(false);
-    }
-  };
-
-  // --- Desbloquear ---
-  const submitUnlock = async (e: React.FormEvent) => {
+  // --- PIN de una versión anterior: se abre una última vez y se pasa a la llave del dispositivo ---
+  const submitLegacyPin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     if (!pin) return;
     setBusy(true);
     try {
       const data = await unlockVault(pin);
-      onUnlocked(data, 'unlock');
+      await migratePinVault(data);
+      onUnlocked(data);
     } catch (err) {
       setError(err instanceof WrongSecretError ? 'PIN incorrecto.' : 'No se pudieron abrir los datos.');
       setPin('');
@@ -140,6 +98,24 @@ const LockScreen: React.FC<LockScreenProps> = ({ mode: initialMode, onUnlocked }
   };
 
   // --- Restaurar desde backup ---
+  const finishRestore = async (data: AppData) => {
+    setBusy(true);
+    try {
+      await createDeviceVault(data);
+      // Si quedaba una bóveda vieja con PIN (olvidado), ya no sirve.
+      wipeLegacyIfAny();
+      onUnlocked(data);
+    } catch (err) {
+      console.error(err);
+      setError('No se pudo guardar el backup en este celular. Probá de nuevo.');
+      setBusy(false);
+    }
+  };
+
+  const wipeLegacyIfAny = () => {
+    try { localStorage.removeItem('nappy_vault_v1'); } catch { /* sin almacenamiento */ }
+  };
+
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (fileRef.current) fileRef.current.value = '';
@@ -148,8 +124,7 @@ const LockScreen: React.FC<LockScreenProps> = ({ mode: initialMode, onUnlocked }
     const res = await storageService.importData(file);
     if (!res) return setError('El archivo no es un backup válido de Nappy.');
     if (res.kind === 'plain') {
-      setRestored(res.data);
-      goTo('restore-newpin');
+      await finishRestore(res.data);
     } else {
       setBackupBlob(res.blob);
       goTo('restore-pass');
@@ -164,9 +139,7 @@ const LockScreen: React.FC<LockScreenProps> = ({ mode: initialMode, onUnlocked }
     try {
       const data = await storageService.openEncryptedBackup(backupBlob, backupPass);
       if (!data) throw new Error('formato');
-      setRestored(data);
-      setBusy(false);
-      goTo('restore-newpin');
+      await finishRestore(data);
     } catch (err) {
       setError(err instanceof WrongSecretError ? 'Contraseña del backup incorrecta.' : 'El backup no se pudo leer.');
       setBusy(false);
@@ -175,14 +148,23 @@ const LockScreen: React.FC<LockScreenProps> = ({ mode: initialMode, onUnlocked }
 
   const confirmWipe = () => {
     wipeAll();
-    setRestored(null);
-    setMode('setup');
-    goTo('main');
+    onWiped();
   };
 
-  const showCreate = mode !== 'unlock' || step === 'restore-newpin';
-
-  // ---------- Pantallas ----------
+  const escapeOptions = (
+    <div className="space-y-3">
+      <PrimaryButton type="button" onClick={() => goTo('restore-file')}>
+        Restaurar desde un backup
+      </PrimaryButton>
+      <button
+        type="button"
+        onClick={() => goTo('wipe')}
+        className="w-full bg-rose-50 text-rose-600 font-black py-4 rounded-2xl border border-rose-100 active:scale-95 transition-all"
+      >
+        Borrar todo y empezar de cero
+      </button>
+    </div>
+  );
 
   if (step === 'forgot') {
     return (
@@ -190,20 +172,9 @@ const LockScreen: React.FC<LockScreenProps> = ({ mode: initialMode, onUnlocked }
         <Header
           icon={<AlertTriangle size={40} />}
           title="Olvidé mi PIN"
-          text="Por seguridad, el PIN no se puede recuperar: los datos están cifrados con él. Tenés dos salidas."
+          text="Tus datos anteriores están cifrados con ese PIN y no se puede recuperar. Tenés dos salidas."
         />
-        <div className="space-y-3">
-          <PrimaryButton type="button" onClick={() => goTo('restore-file')}>
-            Restaurar desde un backup
-          </PrimaryButton>
-          <button
-            type="button"
-            onClick={() => goTo('wipe')}
-            className="w-full bg-rose-50 text-rose-600 font-black py-4 rounded-2xl border border-rose-100 active:scale-95 transition-all"
-          >
-            Borrar todo y empezar de cero
-          </button>
-        </div>
+        {escapeOptions}
         <LinkButton onClick={() => goTo('main')}>
           <ArrowLeft size={12} className="inline mr-1" /> Volver
         </LinkButton>
@@ -217,14 +188,14 @@ const LockScreen: React.FC<LockScreenProps> = ({ mode: initialMode, onUnlocked }
         <Header
           icon={<Upload size={40} />}
           title="Restaurar backup"
-          text="Elegí el archivo de backup (.nappy). Si es un backup cifrado, te vamos a pedir su contraseña y después vas a crear un PIN nuevo."
+          text="Elegí el archivo de backup (.nappy o .json). Si es un backup cifrado, te vamos a pedir su contraseña."
         />
         <input ref={fileRef} type="file" accept=".nappy,.json" onChange={handleFile} className="hidden" />
-        <PrimaryButton type="button" onClick={() => fileRef.current?.click()}>
-          Elegir archivo
+        <PrimaryButton type="button" disabled={busy} onClick={() => fileRef.current?.click()}>
+          {busy ? 'Restaurando…' : 'Elegir archivo'}
         </PrimaryButton>
         <ErrorText text={error} />
-        <LinkButton onClick={() => goTo(mode === 'unlock' ? 'forgot' : 'main')}>
+        <LinkButton onClick={() => goTo(mode === 'legacy-pin' ? 'forgot' : 'main')}>
           <ArrowLeft size={12} className="inline mr-1" /> Volver
         </LinkButton>
       </Card>
@@ -284,7 +255,7 @@ const LockScreen: React.FC<LockScreenProps> = ({ mode: initialMode, onUnlocked }
     );
   }
 
-  if (mode === 'nokey' && step === 'main') {
+  if (mode === 'nokey') {
     return (
       <Card>
         <Header
@@ -292,128 +263,30 @@ const LockScreen: React.FC<LockScreenProps> = ({ mode: initialMode, onUnlocked }
           title="No se pueden abrir los datos"
           text="El navegador borró la llave que protegía los datos de este celular (pasa al borrar los datos del sitio). Si tenés un backup, podés restaurarlo."
         />
-        <div className="space-y-3">
-          <PrimaryButton type="button" onClick={() => goTo('restore-file')}>
-            Restaurar desde un backup
-          </PrimaryButton>
-          <button
-            type="button"
-            onClick={() => goTo('wipe')}
-            className="w-full bg-rose-50 text-rose-600 font-black py-4 rounded-2xl border border-rose-100 active:scale-95 transition-all"
-          >
-            Borrar todo y empezar de cero
-          </button>
-        </div>
-      </Card>
-    );
-  }
-
-  if ((mode === 'setup' || mode === 'migrate') && step === 'main' && !wantsPin) {
-    return (
-      <Card>
-        <Header
-          icon={<ShieldCheck size={40} />}
-          title={mode === 'migrate' ? 'Protegemos tus datos' : 'Bienvenido a Nappy'}
-          text={
-            mode === 'migrate'
-              ? 'Ahora Nappy cifra los datos que ya tenés en este celular. Podés abrirlos directo o agregar un PIN.'
-              : 'Tus datos se guardan solo en este celular y cifrados. Entrás directo, sin PIN; si querés, podés agregar uno ahora o más adelante en Ajustes.'
-          }
-        />
-        <div className="space-y-4">
-          <PrimaryButton type="button" onClick={submitNoPin} disabled={busy}>
-            {busy ? 'Preparando…' : 'Empezar'}
-          </PrimaryButton>
-          <ErrorText text={error} />
-          <div className="bg-amber-50 border border-amber-100 rounded-2xl p-3 text-[11px] text-amber-700 leading-relaxed">
-            <b>Importante:</b> si se borran los datos del navegador, se pierden. Nappy te va a recordar hacer backups cada tanto.
-          </div>
-        </div>
-        <LinkButton onClick={() => setWantsPin(true)}>Prefiero proteger con un PIN</LinkButton>
-        {mode === 'setup' && <LinkButton onClick={() => goTo('restore-file')}>Ya tengo un backup: restaurarlo</LinkButton>}
-      </Card>
-    );
-  }
-
-  if (showCreate) {
-    const isRestore = step === 'restore-newpin';
-    return (
-      <Card>
-        <Header
-          icon={<ShieldCheck size={40} />}
-          title={isRestore ? 'Creá un PIN nuevo' : mode === 'migrate' ? 'Protegé tus datos' : 'Creá tu PIN'}
-          text={
-            isRestore
-              ? 'Tus datos del backup se guardan cifrados con este PIN nuevo.'
-              : mode === 'migrate'
-              ? 'Ahora Nappy cifra los datos que ya tenés en este celular. Elegí un PIN para abrirlos.'
-              : 'Tus datos se guardan solo en este celular y cifrados con tu PIN. Nadie más puede leerlos, ni nosotros.'
-          }
-        />
-        <form onSubmit={submitCreate} className="space-y-4">
-          <SecretInput
-            label={passphrase ? 'Contraseña (mín. 6 caracteres)' : 'PIN (mín. 6 dígitos)'}
-            value={pin}
-            onChange={setPin}
-            passphrase={passphrase}
-            autoFocus
-            autoComplete="new-password"
-          />
-          <SecretInput
-            label={passphrase ? 'Repetí la contraseña' : 'Repetí el PIN'}
-            value={pin2}
-            onChange={setPin2}
-            passphrase={passphrase}
-            autoComplete="new-password"
-          />
-          <button
-            type="button"
-            onClick={() => {
-              setPassphrase(p => !p);
-              setPin('');
-              setPin2('');
-              setError('');
-            }}
-            className="text-[11px] font-bold text-blue-600"
-          >
-            {passphrase ? 'Prefiero un PIN numérico' : 'Prefiero usar una contraseña más larga (más segura)'}
-          </button>
-          <div className="bg-amber-50 border border-amber-100 rounded-2xl p-3 text-[11px] text-amber-700 leading-relaxed">
-            <b>Importante:</b> si olvidás el PIN y no tenés un backup, los datos no se pueden recuperar.
-          </div>
-          <ErrorText text={error} />
-          <PrimaryButton type="submit" disabled={busy || !pin || !pin2}>
-            {busy ? 'Protegiendo…' : isRestore ? 'Restaurar' : 'Continuar'}
-          </PrimaryButton>
-        </form>
-        {isRestore && (
-          <LinkButton onClick={submitNoPin}>Continuar sin PIN</LinkButton>
-        )}
-        {isRestore && (
-          <LinkButton onClick={() => goTo('restore-file')}>
-            <ArrowLeft size={12} className="inline mr-1" /> Volver
-          </LinkButton>
-        )}
-        {!isRestore && (
-          <LinkButton onClick={() => { setWantsPin(false); resetFields(); }}>
-            <ArrowLeft size={12} className="inline mr-1" /> Entrar sin PIN
-          </LinkButton>
-        )}
-        {mode === 'setup' && !isRestore && (
-          <LinkButton onClick={() => goTo('restore-file')}>Ya tengo un backup: restaurarlo</LinkButton>
-        )}
+        {escapeOptions}
       </Card>
     );
   }
 
   return (
     <Card>
-      <Header icon={<Lock size={40} />} title="Nappy" text="Ingresá tu PIN para abrir los datos." />
-      <form onSubmit={submitUnlock} className="space-y-4">
-        <SecretInput label={secretIsNumeric() ? 'PIN' : 'Contraseña'} value={pin} onChange={setPin} passphrase={!secretIsNumeric()} autoFocus autoComplete="current-password" />
+      <Header
+        icon={<Lock size={40} />}
+        title="Nappy ya no pide PIN"
+        text="Ingresá tu PIN una última vez. Tus datos quedan guardados en este celular y desde ahora Nappy abre directo."
+      />
+      <form onSubmit={submitLegacyPin} className="space-y-4">
+        <SecretInput
+          label={secretIsNumeric() ? 'PIN' : 'Contraseña'}
+          value={pin}
+          onChange={setPin}
+          passphrase={!secretIsNumeric()}
+          autoFocus
+          autoComplete="current-password"
+        />
         <ErrorText text={error} />
         <PrimaryButton type="submit" disabled={busy || !pin}>
-          {busy ? 'Abriendo…' : 'Abrir'}
+          {busy ? 'Abriendo…' : 'Abrir y no pedir más'}
         </PrimaryButton>
       </form>
       <LinkButton onClick={() => goTo('forgot')}>Olvidé mi PIN</LinkButton>

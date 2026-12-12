@@ -11,6 +11,9 @@ export type Initiative = 'asked' | 'taken';
 
 export type ReminderFormat = 'events' | 'interval';
 
+/** Música de la alarma: una melodía de la app, una canción propia (guardada en el celular) o solo la notificación. */
+export type AlarmSound = 'none' | 'estrellita' | 'campanitas' | 'marcha' | 'custom';
+
 export interface ReminderEvent {
   id: string;
   /** Ej: "Después del almuerzo". */
@@ -30,6 +33,55 @@ export interface Reminders {
   events: ReminderEvent[];
   /** Último día en que ya se avisó cada horario ("YYYY-MM-DD"), para no repetir. */
   firedOn: Record<string, string>;
+  /** Alarma con música cuando Nappy está abierta (por defecto, Estrellita). */
+  sound: AlarmSound;
+  /** Id de la canción propia en el almacenamiento de medios del celular. */
+  customSoundId?: string;
+  /** Nombre del archivo de la canción propia, para mostrarlo. */
+  customSoundName?: string;
+}
+
+/** Un paso de la rutina del baño, con un video corto que lo marca (o un dibujo animado si no hay video). */
+export interface RoutineStep {
+  id: string;
+  emoji: string;
+  label: string;
+  /** Video cargado por el adulto, guardado solo en este celular (no viaja en los backups). */
+  videoId?: string;
+  enabled: boolean;
+}
+
+export interface Reward {
+  id: string;
+  emoji: string;
+  label: string;
+  /** Fichas que cuesta. */
+  cost: number;
+}
+
+export interface TokenMovement {
+  id: string;
+  timestamp: number;
+  /** Positivo = ganó; negativo = canjeó o se corrigió. */
+  delta: number;
+  reason: string;
+}
+
+/** Economía de fichas: el peque gana fichas por sus logros y las canjea por premios que define el adulto. */
+export interface TokenEconomy {
+  enabled: boolean;
+  balance: number;
+  /** Fichas por cada logro (hizo en el baño). */
+  perSuccess: number;
+  /** Fichas por intentarlo aunque no salga (0 = nada). */
+  perAttempt: number;
+  /** Fichas por completar la rutina con videos. */
+  perRoutine: number;
+  /** Fichas extra cuando avisa solo y lo logra. */
+  perAsked: number;
+  rewards: Reward[];
+  /** Últimos movimientos (los más nuevos primero). */
+  history: TokenMovement[];
 }
 
 export interface Profile {
@@ -49,6 +101,8 @@ export interface Profile {
   createdAt: number;
   lastReminderSentAt: number;
   reminders: Reminders;
+  routine: RoutineStep[];
+  tokens: TokenEconomy;
 }
 
 export interface BathroomLog {

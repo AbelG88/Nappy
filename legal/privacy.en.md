@@ -1,6 +1,6 @@
 # Privacy Policy
 
-*Version 1.0 · November 4, 2026*
+*Version 1.1 · December 12, 2026*
 
 Nappy is designed so your data stays on your device. Here is a plain account of what is stored, where, and what does (and does not) leave your device.
 
@@ -15,15 +15,17 @@ What you enter yourself:
 - **Child profile:** name, date of birth and stage of the process.
 - **Caregivers:** names or roles (for example, "Mom", "Grandma").
 - **Records:** moments and results (pee, poop, accidents, toilet use), time, notes and similar data.
+- **Tokens and routine:** tokens earned and redeemed, the rewards you define and the steps of the bathroom routine.
+- **Videos and songs you add:** routine videos and the alarm song, if you choose to add them.
 - **Settings:** reminders, backup preferences, an email address for backups (if you enter one) and internal counters (for example, to decide when to show a support request).
 
 This data can reveal information about a **child's health and development**, which Argentine law treats as sensitive. That is why the app encrypts it and does not send it to any server of mine.
 
 ## 3. Where it is stored
 
-- **Only on your device**, in the browser's local storage, **encrypted** (AES-256-GCM, with a key derived from your PIN or password using PBKDF2, if you choose to use a PIN). The key only lives in memory while the app is unlocked. If you choose not to use a PIN, the data is encrypted with a key stored in your device's browser.
-- **I do not receive, see or have any way to recover** this data or your PIN.
-- The app locks itself after a period of inactivity (configurable).
+- **Only on your device**, in the browser's local storage, **encrypted** (AES-256-GCM) with a key stored in your device's browser. Nappy does not ask for a PIN or password to open.
+- The **videos and songs** you add are stored separately, also only on your device, **unencrypted**, and are not included in backups or in the shared history.
+- **I do not receive, see or have any way to recover** this data.
 
 ## 4. What leaves your device
 
@@ -65,7 +67,7 @@ Nappy is for adults. The child's data is entered by their mother, father, guardi
 
 ## 9. Security
 
-With a PIN, encryption protects your data if someone accesses your device without it; without a PIN, anyone using your unlocked device can open Nappy. No measure is infallible. If you use a PIN, choose one that is not obvious; keep your device and browser up to date and take care of the files you export. A device with malicious software, or someone who knows your PIN, can expose the data.
+Nappy does not ask for a PIN to open: anyone using your unlocked device can open it and see the data. Protect your device with its own screen lock. No measure is infallible: keep your device and browser up to date and take care of the files you export. A device with malicious software can expose the data.
 
 ## 10. Changes
 

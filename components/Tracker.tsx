@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { LogType, BathroomLog, Caregiver, Profile, Initiative } from '../types';
-import { Check, Droplet, Ghost, Plus, X, MessageSquare, AlertCircle } from 'lucide-react';
+import { Check, Droplet, Ghost, Plus, X, MessageSquare, AlertCircle, PlayCircle, Gift } from 'lucide-react';
 import Chip from './Chip';
 import Avatar from './Avatar';
 import { formatAge, profileAgeMonths } from '../constants';
@@ -11,7 +11,10 @@ interface TrackerProps {
   /** Registros del perfil activo. */
   logs: BathroomLog[];
   lastCaregiverId?: string;
-  onAddLog: (log: Omit<BathroomLog, 'id'>) => void;
+  /** Guarda el registro y devuelve cuántas fichas ganó. */
+  onAddLog: (log: Omit<BathroomLog, 'id'>) => number;
+  onOpenRoutine: () => void;
+  onOpenTokens: () => void;
 }
 
 type Outcome = 'success' | 'attempt' | 'accident';
@@ -35,7 +38,7 @@ const timeAgo = (ts: number): string => {
   return `hace ${Math.floor(hours / 24)} d`;
 };
 
-const Tracker: React.FC<TrackerProps> = ({ profile, caregivers, logs, lastCaregiverId, onAddLog }) => {
+const Tracker: React.FC<TrackerProps> = ({ profile, caregivers, logs, lastCaregiverId, onAddLog, onOpenRoutine, onOpenTokens }) => {
   const [open, setOpen] = useState(false);
   const [type, setType] = useState<LogType>(defaultType(profile));
   const [outcome, setOutcome] = useState<Outcome>('success');
@@ -45,6 +48,7 @@ const Tracker: React.FC<TrackerProps> = ({ profile, caregivers, logs, lastCaregi
   const [notes, setNotes] = useState('');
   const [showNotes, setShowNotes] = useState(false);
   const [showSuccessMsg, setShowSuccessMsg] = useState(false);
+  const [earned, setEarned] = useState(0);
 
   const today = useMemo(() => {
     const start = new Date();
@@ -71,7 +75,7 @@ const Tracker: React.FC<TrackerProps> = ({ profile, caregivers, logs, lastCaregi
   };
 
   const handleSave = () => {
-    onAddLog({
+    const got = onAddLog({
       profileId: profile.id,
       timestamp: Date.now() - whenMinutes * 60000,
       type,
@@ -82,8 +86,9 @@ const Tracker: React.FC<TrackerProps> = ({ profile, caregivers, logs, lastCaregi
       caregiverId,
     });
     setOpen(false);
+    setEarned(got);
     setShowSuccessMsg(true);
-    setTimeout(() => setShowSuccessMsg(false), 2500);
+    setTimeout(() => setShowSuccessMsg(false), 3000);
   };
 
   return (
@@ -115,6 +120,23 @@ const Tracker: React.FC<TrackerProps> = ({ profile, caregivers, logs, lastCaregi
         <Plus size={24} /> Registrar intento
       </button>
 
+      <div className="grid grid-cols-2 gap-3">
+        <button
+          onClick={onOpenRoutine}
+          className="bg-white border border-indigo-100 rounded-3xl p-4 flex flex-col items-center gap-1.5 shadow-sm active:scale-95 transition-transform"
+        >
+          <PlayCircle size={28} className="text-indigo-500" />
+          <span className="text-xs font-black text-slate-600 uppercase tracking-wide">Rutina</span>
+        </button>
+        <button
+          onClick={onOpenTokens}
+          className="bg-white border border-amber-100 rounded-3xl p-4 flex flex-col items-center gap-1.5 shadow-sm active:scale-95 transition-transform"
+        >
+          <span className="text-2xl font-black text-amber-500 leading-7">⭐ {profile.tokens.balance}</span>
+          <span className="text-xs font-black text-slate-600 uppercase tracking-wide flex items-center gap-1"><Gift size={12} /> Premios</span>
+        </button>
+      </div>
+
       {lastLog && (
         <p className="text-center text-xs text-slate-400 font-medium">
           Último intento {timeAgo(lastLog.timestamp)}
@@ -124,7 +146,7 @@ const Tracker: React.FC<TrackerProps> = ({ profile, caregivers, logs, lastCaregi
       {showSuccessMsg && (
         <div className="bg-green-100 text-green-700 p-4 rounded-2xl flex items-center gap-2 animate-bounce">
           <Check size={20} />
-          <span className="font-bold">¡Registro guardado!</span>
+          <span className="font-bold">¡Registro guardado!{earned > 0 ? ` +${earned} ⭐` : ''}</span>
         </div>
       )}
 

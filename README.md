@@ -1,6 +1,6 @@
 # Nappy 🚽
 
-App mobile-first para acompañar el proceso de dejar los pañales. Todo se guarda en el dispositivo, **cifrado con un PIN o contraseña**, sin nube ni cuentas.
+App mobile-first para acompañar el proceso de dejar los pañales. Todo se guarda cifrado en el dispositivo, sin nube, sin cuentas y **sin PIN ni contraseña para entrar**.
 
 App publicada: https://abelg88.github.io/Nappy/
 
@@ -14,6 +14,9 @@ App publicada: https://abelg88.github.io/Nappy/
   - *Por horarios*: levantarse, desayuno, almuerzo, siesta, merienda y cena, con hora editable y horarios propios. Suena a la hora pactada.
   - *Cada tanto tiempo*: cada 30 min, 1, 1,5, 2 o 3 h.
   - En Ajustes hay un botón de aviso de prueba.
+  - **Alarma con música**: con Nappy abierta, el aviso ocupa la pantalla y suena con una melodía (Estrellita, Campanitas, Marchita, una canción propia o sin música) hasta que alguien la apaga, la pospone 5 minutos o empieza la rutina. Deja de sonar sola a los 2 minutos.
+- **Rutina con videos**: cada paso del baño (ir, bajar el pantalón, sentarse, hacer, limpiarse, tirar la cadena, lavarse las manos) se muestra a pantalla completa con un video corto que graba o elige el adulto. Sin video, se ve un dibujo animado y el celular lee el paso en voz alta. Los pasos se pueden editar, ordenar y apagar.
+- **Economía de fichas**: el peque gana fichas por cada logro (y un extra si avisó solo), por intentarlo y por completar la rutina; los accidentes no suman ni restan. Las canjea por premios que define el adulto. Las cantidades y los premios se ajustan en el tablero de fichas.
 - **Compartir el historial entre cuidadores**: Ajustes → Datos → Exportar genera un respaldo (`.json`). Quien lo recibe lo importa y sus registros se **suman** a los suyos, sin borrar nada ni duplicar (importar dos veces es seguro). Los perfiles y cuidadores se reconocen por nombre. Los perfiles importados llegan con los recordatorios apagados.
 - **Informe en PDF para profesionales**: período a elegir, resumen, horarios, detalle por día y por cuidador, y detalle de registros.
 - **Instalable (PWA)**: manifest, íconos y service worker.
@@ -21,13 +24,17 @@ App publicada: https://abelg88.github.io/Nappy/
 ## Limitaciones
 
 - Los recordatorios suenan con la app abierta o en segundo plano. Si se cierra del todo no llegan, porque no hay servidor de notificaciones push.
+- La música de la alarma suena solo con Nappy abierta. En segundo plano llega la notificación con el sonido y la vibración del sistema, y la música arranca al volver a la app. El navegador no deja sonar audio hasta que se toca la pantalla una vez.
+- Los videos y la canción propia se guardan solo en ese celular (IndexedDB `nappy_media`, sin cifrar) y no viajan en el backup ni en el historial compartido.
 - Los datos viven en cada dispositivo: para unificarlos hay que exportar e importar.
-- Sin el PIN no hay forma de recuperar los datos: por eso la app recuerda hacer backups cifrados (`.nappy`).
+- Si se borran los datos del navegador, se pierden: por eso la app recuerda hacer backups cifrados (`.nappy`, con su propia contraseña).
 - En algunos celulares Chrome muestra "Ya se instaló esta app" y no deja instalarla. En ese caso se puede usar el acceso directo (menú → Agregar a la pantalla principal), que funciona igual.
 
 ## Datos y compatibilidad
 
-- Los datos se guardan cifrados (AES-256-GCM, clave derivada del PIN con PBKDF2) en `nappy_vault_v1`. Los datos sin cifrar de versiones anteriores (`potty_tracker_v2` / `v1`) se migran al crear el PIN y recién después se borran.
+- Los datos se guardan cifrados (AES-256-GCM) en `nappy_vault_dev_v1`, con una llave no extraíble guardada en IndexedDB (`nappy_dk`). La app abre sin PIN.
+- Quien usaba PIN en versiones anteriores (`nappy_vault_v1`) lo ingresa una última vez: los datos se pasan a la llave del dispositivo, se verifica que se lean y recién después se borra la versión con PIN.
+- Los datos sin cifrar de versiones anteriores (`potty_tracker_v2` / `v1`) se migran solos al abrir y recién después se borran.
 - Los respaldos de versiones anteriores se pueden importar.
 - Este sitio comparte origen (`abelg88.github.io`) con otras apps: **no borrar los datos del sitio** desde Chrome, porque se perderían los de todas.
 
@@ -40,6 +47,12 @@ npm install
 npm run dev
 ```
 
+Pruebas de la lógica (fichas, rutina, recordatorios, respaldos):
+
+```
+npm test
+```
+
 ## Publicación
 
 Cada push a `main` despliega a GitHub Pages con el workflow `.github/workflows/deploy.yml`.
@@ -47,7 +60,7 @@ En el repo: **Settings → Pages → Source: GitHub Actions**.
 
 ## Stack
 
-React 19, Vite 6, TypeScript, Tailwind (CDN), lucide-react, recharts, jsPDF + jspdf-autotable.
+React 19, Vite 6, TypeScript, Tailwind (compilado), lucide-react, recharts, jsPDF + jspdf-autotable. Melodías con Web Audio.
 
 
 ## Legal

@@ -2,7 +2,6 @@ import { AppData } from '../types';
 import {
   EncryptedBlob,
   PBKDF2_ITERATIONS,
-  WrongSecretError,
   blobSalt,
   decryptWithKey,
   deriveKey,
@@ -11,6 +10,7 @@ import {
   randomBytes,
 } from './crypto';
 import { parseBackup, storageService } from './storage';
+import { wipeMedia } from './media';
 
 /** La llave del dispositivo ya no existe (el navegador borró los datos del sitio). */
 export class DeviceKeyMissingError extends Error {
@@ -21,10 +21,14 @@ export class DeviceKeyMissingError extends Error {
 }
 
 /**
- * Bóveda local: los datos viven cifrados en localStorage.
- * La clave derivada del PIN solo existe en memoria mientras la app está desbloqueada.
+ * Bóveda local: los datos viven cifrados en localStorage con una llave del dispositivo
+ * (no extraíble, guardada en IndexedDB). Nappy abre directo, sin PIN.
+ *
+ * Las versiones anteriores permitían proteger la app con un PIN. Esa bóveda se abre una
+ * última vez con el PIN y se pasa a la llave del dispositivo (`migratePinVault`).
  */
 
+/** Bóveda con PIN de versiones anteriores (solo se lee para migrarla). */
 const VAULT_KEY = 'nappy_vault_v1';
 /** Bóveda sin PIN: cifrada con una llave no extraíble guardada en IndexedDB. */
 const DEVICE_VAULT_KEY = 'nappy_vault_dev_v1';
@@ -35,8 +39,6 @@ interface Session {
   key: CryptoKey;
   salt: Uint8Array;
   iter: number;
-  /** PIN en memoria mientras la bóveda está abierta. */
-  secret?: string;
   /** Bóveda sin PIN (llave del dispositivo). */
   device?: boolean;
 }
@@ -67,11 +69,9 @@ const readDeviceBlob = (): EncryptedBlob | null => {
 };
 
 export type VaultMode = 'pin' | 'device' | null;
-/** 'pin' = protegida con PIN; 'device' = sin PIN (llave del dispositivo); null = no hay datos. */
+/** 'pin' = bóveda vieja con PIN (falta migrarla); 'device' = llave del dispositivo; null = no hay datos. */
 export const vaultMode = (): VaultMode => (readBlob() ? 'pin' : readDeviceBlob() ? 'device' : null);
 export const vaultExists = (): boolean => vaultMode() !== null;
-/** ¿Tiene PIN configurado? */
-export const hasPin = (): boolean => readBlob() !== null;
 
 const openKeyDb = (): Promise<IDBDatabase> =>
   new Promise((resolve, reject) => {
@@ -109,8 +109,6 @@ export const hasPlainData = (): boolean => PLAIN_KEYS.some(k => localStorage.get
 
 export const isUnlocked = (): boolean => session !== null;
 
-/** PIN de la sesión actual (solo en memoria; se descarta al bloquear). Sirve para usarlo como contraseña del backup sin pedirlo de nuevo. */
-export const sessionSecret = (): string | null => session?.secret ?? null;
 
 const writeBlob = async (data: AppData): Promise<void> => {
   if (!session) throw new Error('La bóveda está bloqueada.');
@@ -156,39 +154,23 @@ export const unlockDeviceVault = async (): Promise<AppData> => {
   return data;
 };
 
-/** Pone un PIN a una bóveda sin PIN (re-cifra con el PIN y descarta la versión sin PIN). */
-export const enablePin = async (pin: string, data: AppData): Promise<void> => {
-  await writeChain;
-  await createVault(pin, data);
-  localStorage.removeItem(DEVICE_VAULT_KEY);
-};
 
-/** Saca el PIN: pasa los datos a la bóveda sin PIN. El que llama verifica el PIN actual antes. */
-export const disablePin = async (data: AppData): Promise<void> => {
+/**
+ * Migra la bóveda vieja con PIN a la llave del dispositivo, con los datos ya abiertos con el PIN.
+ * La versión con PIN se borra recién después de verificar que la nueva se lee bien.
+ */
+export const migratePinVault = async (data: AppData): Promise<void> => {
   await writeChain;
   await createDeviceVault(data);
   localStorage.removeItem(VAULT_KEY);
-};
-
-/** Crea la bóveda con un PIN nuevo (o la reemplaza). Verifica que se pueda leer antes de dar el OK. */
-export const createVault = async (pin: string, data: AppData): Promise<void> => {
-  const salt = randomBytes(16);
-  const key = await deriveKey(pin, salt, PBKDF2_ITERATIONS);
-  const previous = session;
-  session = { key, salt, iter: PBKDF2_ITERATIONS, secret: pin };
   try {
-    await writeBlob(data);
-    const blob = readBlob();
-    if (!blob) throw new Error('No se pudo guardar la bóveda.');
-    const back = parseBackup(JSON.parse(await decryptWithKey(key, blob)));
-    if (!back) throw new Error('La verificación de la bóveda falló.');
-  } catch (e) {
-    session = previous;
-    throw e;
-  }
+    localStorage.removeItem(KIND_KEY);
+    localStorage.removeItem('nappy_autolock_min');
+  } catch { /* sin almacenamiento */ }
 };
 
-/** Intenta desbloquear con el PIN. Lanza WrongSecretError si no coincide. */
+
+/** Abre la bóveda vieja con el PIN (solo para migrarla). Lanza WrongSecretError si no coincide. */
 export const unlockVault = async (pin: string): Promise<AppData> => {
   const blob = readBlob();
   if (!blob) throw new Error('No hay datos guardados.');
@@ -197,23 +179,10 @@ export const unlockVault = async (pin: string): Promise<AppData> => {
   const text = await decryptWithKey(key, blob);
   const data = parseBackup(JSON.parse(text));
   if (!data) throw new Error('Los datos guardados no tienen un formato válido.');
-  session = { key, salt, iter: blob.iter, secret: pin };
+  session = { key, salt, iter: blob.iter };
   return data;
 };
 
-/** Comprueba un PIN sin cambiar la sesión (para pedir el PIN actual antes de cambiarlo). */
-export const verifyPin = async (pin: string): Promise<boolean> => {
-  const blob = readBlob();
-  if (!blob) return false;
-  try {
-    const key = await deriveKey(pin, blobSalt(blob), blob.iter);
-    await decryptWithKey(key, blob);
-    return true;
-  } catch (e) {
-    if (e instanceof WrongSecretError) return false;
-    throw e;
-  }
-};
 
 /** Guarda los datos cifrados. Las escrituras se encolan para que no se pisen entre sí. */
 export const saveVault = (data: AppData): Promise<void> => {
@@ -223,15 +192,10 @@ export const saveVault = (data: AppData): Promise<void> => {
   return writeChain;
 };
 
-export const lockVault = (): void => {
+const lockVault = (): void => {
   session = null;
 };
 
-/** Cambia el PIN: re-cifra todo con una sal nueva. */
-export const changePin = async (newPin: string, data: AppData): Promise<void> => {
-  await writeChain;
-  await createVault(newPin, data);
-};
 
 /** Borra los datos en texto plano de versiones viejas (después de haberlos cifrado). */
 export const removePlainData = (): void => {
@@ -244,6 +208,7 @@ export const wipeAll = (): void => {
   localStorage.removeItem(VAULT_KEY);
   localStorage.removeItem(DEVICE_VAULT_KEY);
   try { indexedDB.deleteDatabase(IDB_NAME); } catch { /* sin IndexedDB */ }
+  wipeMedia();
   removePlainData();
 };
 
@@ -263,28 +228,8 @@ export const requestPersistentStorage = async (): Promise<boolean> => {
   return false;
 };
 
-/** Pista no sensible para elegir el teclado: 'pin' (numérico) o 'text' (contraseña). */
+/** Pista no sensible de versiones anteriores para elegir el teclado del PIN viejo: 'pin' (numérico) o 'text'. */
 const KIND_KEY = 'nappy_secret_kind';
-export const setSecretKind = (kind: 'pin' | 'text'): void => {
-  try { localStorage.setItem(KIND_KEY, kind); } catch { /* sin almacenamiento */ }
-};
 export const secretIsNumeric = (): boolean => {
   try { return localStorage.getItem(KIND_KEY) === 'pin'; } catch { return false; }
-};
-
-/** Minutos en segundo plano antes de volver a pedir el PIN (0 = nunca). */
-const AUTOLOCK_KEY = 'nappy_autolock_min';
-export const AUTOLOCK_OPTIONS = [0, 1, 5, 10, 15] as const;
-export const getAutoLockMinutes = (): number => {
-  try {
-    const v = localStorage.getItem(AUTOLOCK_KEY);
-    if (v === null) return 10;
-    const n = parseInt(v, 10);
-    return (AUTOLOCK_OPTIONS as readonly number[]).includes(n) ? n : 10;
-  } catch {
-    return 10;
-  }
-};
-export const setAutoLockMinutes = (n: number): void => {
-  try { localStorage.setItem(AUTOLOCK_KEY, String(n)); } catch { /* sin almacenamiento */ }
 };

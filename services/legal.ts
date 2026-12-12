@@ -6,7 +6,7 @@ import medicalEs from '../legal/medical.es.md?raw';
 import medicalEn from '../legal/medical.en.md?raw';
 
 /** Versión de los textos legales. Si cambia, se vuelve a pedir la aceptación. */
-export const LEGAL_VERSION = '1.0';
+export const LEGAL_VERSION = '1.1';
 
 export type LegalDocId = 'terms' | 'privacy' | 'medical';
 export type LegalLang = 'es' | 'en';

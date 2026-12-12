@@ -7,6 +7,9 @@ import Caregivers from './components/Caregivers';
 import Settings from './components/Settings';
 import ProfileWizard, { WizardResult } from './components/ProfileWizard';
 import LockScreen, { LockMode } from './components/LockScreen';
+import AlarmOverlay, { AlarmInfo } from './components/AlarmOverlay';
+import RoutinePlayer from './components/RoutinePlayer';
+import TokenBoard from './components/TokenBoard';
 import BackupDialog from './components/BackupDialog';
 import PasswordPrompt from './components/PasswordPrompt';
 import LegalGate from './components/LegalGate';
@@ -15,37 +18,37 @@ import { storageService, mergeData, DeliveryResult } from './services/storage';
 import DonationLinks from './components/DonationLinks';
 import { donationReason, onDonated, onDonationShown, DonationReason } from './services/donation';
 import { backupDue, backupReminderOf, daysSinceBackup, snoozeUntilTomorrow } from './services/backupReminder';
-import { EncryptedBlob, WrongSecretError, validateSecret } from './services/crypto';
+import { EncryptedBlob, WrongSecretError } from './services/crypto';
 import {
-  changePin,
+  createDeviceVault,
   DeviceKeyMissingError,
-  disablePin,
-  enablePin,
-  hasPin,
+  loadPlainData,
+  removePlainData,
   unlockDeviceVault,
   vaultMode,
-  getAutoLockMinutes,
-  hasPlainData,
   requestPersistentStorage,
   saveVault,
-  setAutoLockMinutes,
-  setSecretKind,
-  verifyPin,
-  sessionSecret,
 } from './services/vault';
-import { AppData, BackupReminder, BathroomLog, Caregiver, Profile } from './types';
+import { AppData, BackupReminder, BathroomLog, Caregiver, Profile, TokenEconomy } from './types';
+import { SNOOZE_MINUTES, installAudioUnlock } from './services/alarm';
+import { deleteMedia } from './services/media';
+import { applyTokens, tokensForLog } from './services/tokens';
+import { defaultRoutine } from './services/routine';
+import { defaultTokens } from './services/tokens';
 import { dueEvents, intervalDue, todayKey } from './services/reminders';
 import { notificationPermission, notify } from './services/notifications';
 import { CAREGIVER_PRESETS } from './constants';
 import { Heart, X, ShieldAlert } from 'lucide-react';
 
+const ROUTINE_REASON = 'Completó la rutina';
+
 const generateId = () => Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
 
 const MainApp: React.FC<{ initialData: AppData }> = ({ initialData }) => {
   const [data, setData] = useState<AppData>(initialData);
-  const [locked, setLocked] = useState(false);
-  const [pinOn, setPinOn] = useState<boolean>(() => hasPin());
-  const [autoLock, setAutoLock] = useState<number>(getAutoLockMinutes());
+  const [alarms, setAlarms] = useState<AlarmInfo[]>([]);
+  const [routineFor, setRoutineFor] = useState<{ profileId: string; reward: number } | null>(null);
+  const [showTokens, setShowTokens] = useState(false);
   const [showBackup, setShowBackup] = useState(false);
   const [pendingEncrypted, setPendingEncrypted] = useState<EncryptedBlob | null>(null);
   const [activeTab, setActiveTab] = useState('track');
@@ -65,25 +68,70 @@ const MainApp: React.FC<{ initialData: AppData }> = ({ initialData }) => {
   // Pide al navegador que no borre los datos de Nappy si falta espacio.
   useEffect(() => { requestPersistentStorage(); }, []);
 
-  // Al pasar a segundo plano se guarda en el momento; al volver, si pasó mucho tiempo, se pide el PIN.
-  // La pantalla de bloqueo va por encima y la app sigue viva debajo, así los recordatorios siguen funcionando.
-  const hiddenAt = useRef<number | null>(null);
-  const autoLockRef = useRef(autoLock);
-  useEffect(() => { autoLockRef.current = autoLock; }, [autoLock]);
+  // Al pasar a segundo plano se guarda en el momento.
   useEffect(() => {
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') {
-        hiddenAt.current = Date.now();
-        saveVault(dataRef.current);
-      } else {
-        const mins = autoLockRef.current;
-        if (hasPin() && hiddenAt.current && mins > 0 && Date.now() - hiddenAt.current >= mins * 60000) setLocked(true);
-        hiddenAt.current = null;
-      }
+      if (document.visibilityState === 'hidden') saveVault(dataRef.current);
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
+
+  // Con el primer toque se prepara el audio, así la alarma puede sonar con música.
+  useEffect(() => installAudioUnlock(), []);
+
+  // Alarmas: se encolan (una por peque) y se muestran a pantalla completa con música.
+  const snoozeTimers = useRef<number[]>([]);
+  useEffect(() => () => snoozeTimers.current.forEach(id => clearTimeout(id)), []);
+  const raiseAlarm = useCallback((profile: Profile, label: string) => {
+    const info: AlarmInfo = {
+      profileId: profile.id,
+      childName: profile.name || 'tu peque',
+      label,
+      sound: profile.reminders.sound,
+      customSoundId: profile.reminders.customSoundId,
+    };
+    setAlarms(prev => [...prev.filter(a => a.profileId !== profile.id), info]);
+  }, []);
+  const currentAlarm = alarms[0] ?? null;
+  const closeAlarm = () => setAlarms(prev => prev.slice(1));
+  const snoozeAlarm = () => {
+    const a = currentAlarm;
+    closeAlarm();
+    if (!a) return;
+    const id = window.setTimeout(() => {
+      const profile = dataRef.current.profiles.find(p => p.id === a.profileId);
+      if (!profile || !profile.reminders.enabled) return;
+      notify('¡Hora del baño! 🚽', `Ya pasaron ${SNOOZE_MINUTES} minutos: es momento de llevar a ${a.childName} al baño.`, `${a.profileId}-snooze`, { alarm: true });
+      raiseAlarm(profile, a.label);
+    }, SNOOZE_MINUTES * 60000);
+    snoozeTimers.current.push(id);
+  };
+
+  // Rutina con videos. Las fichas por completarla se dan como mucho una vez cada 15 minutos.
+  const ROUTINE_COOLDOWN_MS = 15 * 60000;
+  const routineRewardFor = (profile: Profile): number => {
+    const t = profile.tokens;
+    if (!t.enabled || t.perRoutine <= 0) return 0;
+    const last = t.history.find(h => h.reason === ROUTINE_REASON);
+    return last && Date.now() - last.timestamp < ROUTINE_COOLDOWN_MS ? 0 : t.perRoutine;
+  };
+  /** preview = el adulto la mira desde Ajustes: no da fichas. */
+  const openRoutine = (profileId: string, preview = false) => {
+    const profile = dataRef.current.profiles.find(p => p.id === profileId);
+    if (!profile) return;
+    if (dataRef.current.activeProfileId !== profileId) setData(prev => ({ ...prev, activeProfileId: profileId }));
+    setRoutineFor({ profileId, reward: preview ? 0 : routineRewardFor(profile) });
+  };
+  const closeRoutine = (completed: boolean) => {
+    const r = routineFor;
+    setRoutineFor(null);
+    if (!r || !completed || r.reward <= 0) return;
+    setData(prev => ({
+      ...prev,
+      profiles: prev.profiles.map(p => (p.id === r.profileId ? { ...p, tokens: applyTokens(p.tokens, r.reward, ROUTINE_REASON) } : p)),
+    }));
+  };
 
   // Recordatorio periódico de backup: se revisa cada minuto y al volver a la app.
   const [now, setNow] = useState(Date.now());
@@ -150,13 +198,15 @@ const MainApp: React.FC<{ initialData: AppData }> = ({ initialData }) => {
           if (due.length === 0) return;
           const today = todayKey(now);
           due.forEach(ev =>
-            notify('¡Hora del baño! 🚽', `${ev.label}: es momento de llevar a ${name} al baño.`, `${profile.id}-${ev.id}`)
+            notify('¡Hora del baño! 🚽', `${ev.label}: es momento de llevar a ${name} al baño.`, `${profile.id}-${ev.id}`, { alarm: true })
           );
+          raiseAlarm(profile, due[due.length - 1].label);
           handleUpdateProfile(profile.id, {
             reminders: { ...r, firedOn: { ...r.firedOn, ...Object.fromEntries(due.map(e => [e.id, today])) } },
           });
         } else if (intervalDue(profile, logs, now)) {
-          notify('¡Hora del baño! 🚽', `Es momento de llevar a ${name} al baño.`, `${profile.id}-interval`);
+          notify('¡Hora del baño! 🚽', `Es momento de llevar a ${name} al baño.`, `${profile.id}-interval`, { alarm: true });
+          raiseAlarm(profile, 'Pasó el tiempo que elegiste');
           handleUpdateProfile(profile.id, { lastReminderSentAt: now });
         }
       });
@@ -193,6 +243,8 @@ const MainApp: React.FC<{ initialData: AppData }> = ({ initialData }) => {
       createdAt: Date.now(),
       lastReminderSentAt: 0,
       reminders: result.reminders,
+      routine: defaultRoutine(),
+      tokens: defaultTokens(),
     };
 
     setData(prev => {
@@ -229,6 +281,9 @@ const MainApp: React.FC<{ initialData: AppData }> = ({ initialData }) => {
   const handleDeleteProfile = () => {
     if (!activeProfile) return;
     const id = activeProfile.id;
+    // Borra también sus videos y su canción propia guardados en el celular.
+    activeProfile.routine.forEach(s => s.videoId && deleteMedia(s.videoId));
+    if (activeProfile.reminders.customSoundId) deleteMedia(activeProfile.reminders.customSoundId);
     setData(prev => {
       const profiles = prev.profiles.filter(p => p.id !== id);
       return {
@@ -241,20 +296,29 @@ const MainApp: React.FC<{ initialData: AppData }> = ({ initialData }) => {
     setActiveTab('track');
   };
 
-  const handleAddLog = (logData: Omit<BathroomLog, 'id'>) => {
+  const handleAddLog = (logData: Omit<BathroomLog, 'id'>): number => {
     const newLog: BathroomLog = { ...logData, id: generateId() };
     const totalAfter = dataRef.current.logs.length + 1;
+    const owner = dataRef.current.profiles.find(p => p.id === logData.profileId);
+    const earned = owner ? tokensForLog(owner.tokens, logData) : { amount: 0, reason: '' };
     setData(prev => ({
       ...prev,
       logs: [newLog, ...prev.logs],
       profiles: prev.profiles.map(p =>
-        p.id === logData.profileId ? { ...p, lastReminderSentAt: Date.now() } : p
+        p.id === logData.profileId
+          ? { ...p, lastReminderSentAt: Date.now(), tokens: applyTokens(p.tokens, earned.amount, earned.reason) }
+          : p
       ),
       settings: { ...prev.settings, lastCaregiverId: logData.caregiverId },
     }));
     // ¿Toca pedir apoyo? Se encola y se muestra cuando no haya otra ventana abierta.
     const reason = donationReason(dataRef.current.settings, totalAfter, Date.now());
     if (reason) setDonationQueued(reason);
+    return earned.amount;
+  };
+
+  const handleTokensChange = (tokens: TokenEconomy) => {
+    if (activeProfile) handleUpdateProfile(activeProfile.id, { tokens });
   };
 
   const handleDeleteLog = useCallback((id: string) => {
@@ -312,36 +376,6 @@ const MainApp: React.FC<{ initialData: AppData }> = ({ initialData }) => {
     setData(prev => ({ ...prev, settings: { ...prev.settings, backupEmail: email.trim() || undefined } }));
   };
 
-  const handleChangePin = async (current: string, next: string): Promise<string | null> => {
-    const problem = validateSecret(next);
-    if (problem) return problem;
-    if (!(await verifyPin(current))) return 'El PIN actual no es correcto.';
-    await changePin(next, dataRef.current);
-    setSecretKind(/^\d+$/.test(next) ? 'pin' : 'text');
-    return null;
-  };
-
-  const handleEnablePin = async (next: string): Promise<string | null> => {
-    const problem = validateSecret(next);
-    if (problem) return problem;
-    await enablePin(next, dataRef.current);
-    setSecretKind(/^\d+$/.test(next) ? 'pin' : 'text');
-    setPinOn(true);
-    return null;
-  };
-
-  const handleDisablePin = async (current: string): Promise<string | null> => {
-    if (!(await verifyPin(current))) return 'El PIN actual no es correcto.';
-    await disablePin(dataRef.current);
-    setPinOn(false);
-    return null;
-  };
-
-  const handleAutoLockChange = (minutes: number) => {
-    setAutoLockMinutes(minutes);
-    setAutoLock(minutes);
-  };
-
   const mergeImported = (imported: AppData) => {
     const { data: merged, addedLogs, addedProfiles } = mergeData(dataRef.current, imported);
     setData(merged);
@@ -381,22 +415,10 @@ const MainApp: React.FC<{ initialData: AppData }> = ({ initialData }) => {
   const legalPending = needsLegalAcceptance(data.settings.termsAcceptedVersion);
   const overlays = (
     <>
-      {legalPending && !locked && (
+      {legalPending && (
         <LegalGate
           onAccept={() => setData(prev => ({ ...prev, settings: { ...prev.settings, termsAcceptedVersion: LEGAL_VERSION, termsAcceptedAt: Date.now() } }))}
         />
-      )}
-      {locked && (
-        <div className="fixed inset-0 z-[300] overflow-y-auto bg-blue-50">
-          <LockScreen
-            mode="unlock"
-            onUnlocked={(restoredData, source) => {
-              // Si se restauró un backup o se empezó de cero, esos datos reemplazan a los de pantalla.
-              if (source !== 'unlock') setData(restoredData);
-              setLocked(false);
-            }}
-          />
-        </div>
       )}
       {pendingEncrypted && (
         <PasswordPrompt
@@ -411,7 +433,7 @@ const MainApp: React.FC<{ initialData: AppData }> = ({ initialData }) => {
 
   // El pedido de apoyo espera a que no haya otra ventana encima (bloqueo, aviso de backup, wizard...).
   const otherOverlay =
-    locked || legalPending || !!pendingEncrypted || showBackup || addingProfile || !activeProfile || !data.settings.backupNoticeAck || backupIsDue;
+    !!currentAlarm || !!routineFor || showTokens || legalPending || !!pendingEncrypted || showBackup || addingProfile || !activeProfile || !data.settings.backupNoticeAck || backupIsDue;
   useEffect(() => {
     if (!donationQueued || otherOverlay || showDonation) return;
     const t = setTimeout(() => {
@@ -456,6 +478,8 @@ const MainApp: React.FC<{ initialData: AppData }> = ({ initialData }) => {
             logs={profileLogs}
             lastCaregiverId={data.settings.lastCaregiverId}
             onAddLog={handleAddLog}
+            onOpenRoutine={() => openRoutine(activeProfile.id)}
+            onOpenTokens={() => setShowTokens(true)}
           />
         )}
         {activeTab === 'history' && (
@@ -486,13 +510,7 @@ const MainApp: React.FC<{ initialData: AppData }> = ({ initialData }) => {
             backupEmail={data.settings.backupEmail}
             onBackupEmailChange={handleBackupEmailChange}
             onBackup={() => setShowBackup(true)}
-            onChangePin={handleChangePin}
-            onLock={() => setLocked(true)}
-            pinEnabled={pinOn}
-            onEnablePin={handleEnablePin}
-            onDisablePin={handleDisablePin}
-            autoLockMinutes={autoLock}
-            onAutoLockChange={handleAutoLockChange}
+            onPreviewRoutine={() => openRoutine(activeProfile.id, true)}
           />
         )}
       </Layout>
@@ -510,7 +528,6 @@ const MainApp: React.FC<{ initialData: AppData }> = ({ initialData }) => {
         <BackupDialog
           notice
           onExport={handleBackup}
-          getSessionSecret={sessionSecret}
           email={data.settings.backupEmail}
           onClose={() => {}}
           onAcknowledge={() => setData(prev => ({ ...prev, settings: { ...prev.settings, backupNoticeAck: true, backupNoticeAckAt: Date.now() } }))}
@@ -518,10 +535,10 @@ const MainApp: React.FC<{ initialData: AppData }> = ({ initialData }) => {
       )}
 
       {showBackup && data.settings.backupNoticeAck && (
-        <BackupDialog onExport={handleBackup} getSessionSecret={sessionSecret} email={data.settings.backupEmail} onClose={() => setShowBackup(false)} />
+        <BackupDialog onExport={handleBackup} email={data.settings.backupEmail} onClose={() => setShowBackup(false)} />
       )}
 
-      {backupIsDue && data.settings.backupNoticeAck && !showBackup && !locked && !pendingEncrypted && (
+      {backupIsDue && data.settings.backupNoticeAck && !showBackup && !currentAlarm && !routineFor && !showTokens && !pendingEncrypted && (
         <div className="fixed left-4 right-4 bottom-24 max-w-md mx-auto z-[90] bg-white border border-amber-200 shadow-xl rounded-3xl p-4 space-y-3 animate-in slide-in-from-bottom-4 duration-300">
           <div className="flex gap-3 items-start">
             <div className="shrink-0 w-10 h-10 bg-amber-100 text-amber-600 rounded-2xl flex items-center justify-center">
@@ -556,6 +573,31 @@ const MainApp: React.FC<{ initialData: AppData }> = ({ initialData }) => {
       )}
 
       {overlays}
+
+      {showTokens && (
+        <TokenBoard
+          tokens={activeProfile.tokens}
+          childName={activeProfile.name}
+          onChange={handleTokensChange}
+          onClose={() => setShowTokens(false)}
+        />
+      )}
+
+      {routineFor && (() => {
+        const p = data.profiles.find(x => x.id === routineFor.profileId);
+        return p ? (
+          <RoutinePlayer steps={p.routine} childName={p.name} rewardTokens={routineFor.reward} onClose={closeRoutine} />
+        ) : null;
+      })()}
+
+      {currentAlarm && (
+        <AlarmOverlay
+          alarm={currentAlarm}
+          onStartRoutine={() => { const a = currentAlarm; closeAlarm(); openRoutine(a.profileId); }}
+          onSnooze={snoozeAlarm}
+          onDismiss={closeAlarm}
+        />
+      )}
 
       {showDonation && (
         <div className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-6 animate-in fade-in duration-300">
@@ -601,17 +643,23 @@ const MainApp: React.FC<{ initialData: AppData }> = ({ initialData }) => {
   );
 };
 
-type Gate = { kind: LockMode } | { kind: 'opening' } | { kind: 'ready'; data: AppData };
+type Gate =
+  | { kind: LockMode }
+  | { kind: 'opening' }
+  | { kind: 'creating' }
+  | { kind: 'error' }
+  | { kind: 'ready'; data: AppData };
 
 const App: React.FC = () => {
   const [gate, setGate] = useState<Gate>(() => {
     const mode = vaultMode();
-    if (mode === 'pin') return { kind: 'unlock' };
+    // Quien venía usando PIN lo ingresa una sola vez y sus datos pasan a abrirse solos.
+    if (mode === 'pin') return { kind: 'legacy-pin' };
     if (mode === 'device') return { kind: 'opening' };
-    return hasPlainData() ? { kind: 'migrate' } : { kind: 'setup' };
+    return { kind: 'creating' };
   });
 
-  // Sin PIN: la bóveda se abre sola con la llave del dispositivo.
+  // Nappy abre sin PIN: la bóveda se abre sola con la llave del dispositivo.
   useEffect(() => {
     if (gate.kind !== 'opening') return;
     let cancelled = false;
@@ -620,17 +668,60 @@ const App: React.FC = () => {
       .catch(err => {
         if (cancelled) return;
         console.error(err);
-        setGate({ kind: err instanceof DeviceKeyMissingError ? 'nokey' : 'unlock' });
+        setGate({ kind: err instanceof DeviceKeyMissingError ? 'nokey' : 'error' });
       });
     return () => { cancelled = true; };
   }, [gate.kind]);
 
-  if (gate.kind === 'opening') {
+  // Primer uso (o datos sin cifrar de versiones viejas): se guardan con la llave del dispositivo, sin preguntar nada.
+  useEffect(() => {
+    if (gate.kind !== 'creating') return;
+    let cancelled = false;
+    const data = loadPlainData();
+    createDeviceVault(data)
+      .then(() => {
+        // Recién con la bóveda verificada se borran las copias viejas en texto plano.
+        removePlainData();
+        if (!cancelled) setGate({ kind: 'ready', data });
+      })
+      .catch(err => {
+        console.error(err);
+        if (!cancelled) setGate({ kind: 'error' });
+      });
+    return () => { cancelled = true; };
+  }, [gate.kind]);
+
+  if (gate.kind === 'opening' || gate.kind === 'creating') {
     return <div className="min-h-screen flex items-center justify-center text-slate-400 text-sm font-bold">Abriendo…</div>;
   }
 
+  if (gate.kind === 'error') {
+    return (
+      <div className="min-h-screen bg-blue-50 flex items-center justify-center p-6">
+        <div className="bg-white rounded-[40px] p-8 max-w-sm w-full shadow-2xl space-y-5 text-center">
+          <h1 className="text-xl font-black text-slate-800">No se pudieron abrir los datos</h1>
+          <p className="text-sm text-slate-500 leading-relaxed">
+            El navegador no dejó guardar ni leer los datos de Nappy. Si estás en modo incógnito, probá en una ventana normal.
+          </p>
+          <button
+            onClick={() => setGate({ kind: vaultMode() === 'device' ? 'opening' : 'creating' })}
+            className="w-full bg-blue-600 text-white font-black py-4 rounded-2xl active:scale-95 transition-all"
+          >
+            Probar de nuevo
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (gate.kind !== 'ready') {
-    return <LockScreen mode={gate.kind} onUnlocked={data => setGate({ kind: 'ready', data })} />;
+    return (
+      <LockScreen
+        mode={gate.kind}
+        onUnlocked={data => setGate({ kind: 'ready', data })}
+        onWiped={() => setGate({ kind: 'creating' })}
+      />
+    );
   }
   return <MainApp initialData={gate.data} />;
 };

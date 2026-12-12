@@ -1,6 +1,6 @@
 # Política de Privacidad
 
-*Versión 1.0 · 4 de noviembre de 2026*
+*Versión 1.1 · 12 de diciembre de 2026*
 
 Nappy está pensada para que tus datos se queden en tu dispositivo. Acá te cuento, sin vueltas, qué se guarda, dónde y qué sale (y qué no) de tu dispositivo.
 
@@ -15,15 +15,17 @@ Los que vos cargues:
 - **Perfil del niño o la niña:** nombre, fecha de nacimiento y etapa del proceso.
 - **Personas que lo cuidan:** nombres o roles (por ejemplo, "Mamá", "Abuela").
 - **Registros:** momentos y resultados de pipí, caca, accidentes, uso del baño, hora, notas y datos similares.
+- **Fichas y rutina:** fichas ganadas y canjeadas, premios que definas y los pasos de la rutina del baño.
+- **Videos y canciones que cargues:** los videos de la rutina y la canción de la alarma, si elegís agregarlos.
 - **Ajustes:** recordatorios, preferencias de backup, correo para backups (si lo cargás) y contadores internos (por ejemplo, para decidir cuándo mostrar un pedido de apoyo).
 
 Estos datos pueden revelar información sobre la **salud y el desarrollo de un niño o una niña**, que la ley argentina considera sensible. Por eso la app los cifra y no los envía a ningún servidor mío.
 
 ## 3. Dónde se guardan
 
-- **Solo en tu dispositivo**, en el almacenamiento local del navegador, **cifrados** (AES-256-GCM, con una clave derivada de tu PIN o contraseña mediante PBKDF2, si elegís usar PIN). La clave solo vive en la memoria mientras la app está desbloqueada. Si elegís no usar PIN, los datos se cifran con una llave guardada en el navegador de tu dispositivo.
-- **Yo no recibo, no veo y no puedo recuperar** estos datos ni tu PIN.
-- La app se bloquea sola tras un rato sin uso (configurable).
+- **Solo en tu dispositivo**, en el almacenamiento local del navegador, **cifrados** (AES-256-GCM) con una llave guardada en el navegador de tu dispositivo. Nappy no pide PIN ni contraseña para entrar.
+- Los **videos y canciones** que cargues se guardan aparte, también solo en tu dispositivo, **sin cifrar**, y no se incluyen en los backups ni en el historial compartido.
+- **Yo no recibo, no veo y no puedo recuperar** estos datos.
 
 ## 4. Qué sale de tu dispositivo
 
@@ -65,7 +67,7 @@ Nappy es para personas adultas. Los datos del niño o la niña los carga su madr
 
 ## 9. Seguridad
 
-Con PIN, el cifrado protege tus datos si alguien accede a tu dispositivo sin tu PIN; sin PIN, quien use tu dispositivo desbloqueado puede abrir Nappy. Ninguna medida es infalible. Si usás PIN, elegí uno que no sea obvio; mantené tu dispositivo y navegador actualizados y cuidá los archivos que exportes. Un dispositivo con software malicioso o alguien que conozca tu PIN puede exponer los datos.
+Nappy no pide PIN para entrar: quien use tu dispositivo desbloqueado puede abrirla y ver los datos. Protegé tu dispositivo con su propio bloqueo de pantalla. Ninguna medida es infalible: mantené tu dispositivo y navegador actualizados y cuidá los archivos que exportes. Un dispositivo con software malicioso puede exponer los datos.
 
 ## 10. Cambios
 
