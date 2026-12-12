@@ -27,7 +27,7 @@ What the app shows, including statistics and reports, is only an aid to organize
 ## 5. Your data lives on your device
 
 - Nappy has no accounts and no servers where your records are stored. They are saved in your device's browser storage, encrypted with a key stored in the browser. Nappy does not ask for a PIN to open. **I have no access to them.**
-- For that reason I cannot restore deleted data. **If the browser data is cleared and you have no backup, the data is lost.** Videos and songs you add are not included in backups.
+- For that reason I cannot restore deleted data. **If the browser data is cleared and you have no backup, the data is lost.** Photos, videos and songs you add are not included in backups.
 - Data can also be lost if you clear the browser or site data, switch devices, or the browser frees up space. Making backups (Settings → Data and backup) is your responsibility. The app reminds you, but that reminder may fail.
 - Protect your device and use its screen lock: anyone using it unlocked can see the data.
 

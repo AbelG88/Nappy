@@ -16,7 +16,7 @@ What you enter yourself:
 - **Caregivers:** names or roles (for example, "Mom", "Grandma").
 - **Records:** moments and results (pee, poop, accidents, toilet use), time, notes and similar data.
 - **Tokens and routine:** tokens earned and redeemed, the rewards you define and the steps of the bathroom routine.
-- **Videos and songs you add:** routine videos and the alarm song, if you choose to add them.
+- **Photos, videos and songs you add:** photos for the routine steps, the video-modeling video and the alarm song, if you choose to add them.
 - **Settings:** reminders, backup preferences, an email address for backups (if you enter one) and internal counters (for example, to decide when to show a support request).
 
 This data can reveal information about a **child's health and development**, which Argentine law treats as sensitive. That is why the app encrypts it and does not send it to any server of mine.
@@ -24,7 +24,7 @@ This data can reveal information about a **child's health and development**, whi
 ## 3. Where it is stored
 
 - **Only on your device**, in the browser's local storage, **encrypted** (AES-256-GCM) with a key stored in your device's browser. Nappy does not ask for a PIN or password to open.
-- The **videos and songs** you add are stored separately, also only on your device, **unencrypted**, and are not included in backups or in the shared history.
+- The **photos, videos and songs** you add are stored separately, also only on your device, **unencrypted**, and are not included in backups or in the shared history.
 - **I do not receive, see or have any way to recover** this data.
 
 ## 4. What leaves your device

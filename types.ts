@@ -41,15 +41,18 @@ export interface Reminders {
   customSoundName?: string;
 }
 
-/** Un paso de la rutina del baño, con un video corto que lo marca (o un dibujo animado si no hay video). */
+/** Un paso de la rutina de pictos: un dibujo (emoji) o una foto propia, y su nombre. */
 export interface RoutineStep {
   id: string;
   emoji: string;
   label: string;
-  /** Video cargado por el adulto, guardado solo en este celular (no viaja en los backups). */
-  videoId?: string;
+  /** Foto o imagen propia cargada por el adulto, guardada solo en este celular (no viaja en los backups). */
+  imageId?: string;
   enabled: boolean;
 }
+
+/** Cómo se muestra la rutina: pictos paso a paso o un video de modelado con la rutina completa. */
+export type RoutineMode = 'pictos' | 'video';
 
 export interface Reward {
   id: string;
@@ -101,7 +104,12 @@ export interface Profile {
   createdAt: number;
   lastReminderSentAt: number;
   reminders: Reminders;
+  /** Pasos de la rutina de pictos. */
   routine: RoutineStep[];
+  routineMode: RoutineMode;
+  /** Video de modelado (la rutina completa), guardado solo en este celular. */
+  modelVideoId?: string;
+  modelVideoName?: string;
   tokens: TokenEconomy;
 }
 

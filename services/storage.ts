@@ -1,6 +1,6 @@
 import { AppData, AppSettings, BathroomLog, Caregiver, Profile } from '../types';
 import { withReminderDefaults } from './reminders';
-import { stripVideos, withRoutineDefaults } from './routine';
+import { stripImages, withRoutineDefaults, withRoutineMode } from './routine';
 import { withTokenDefaults } from './tokens';
 import { EncryptedBlob, decryptWithSecret, encryptWithSecret, isEncryptedBlob } from './crypto';
 
@@ -48,6 +48,7 @@ const migrateV1 = (old: any): AppData => {
           intervalMinutes: oldSettings.reminderIntervalMinutes,
         }),
         routine: withRoutineDefaults(undefined),
+        routineMode: 'pictos',
         tokens: withTokenDefaults(undefined),
       }]
     : [];
@@ -78,6 +79,7 @@ const normalizeV2 = (parsed: any): AppData => {
     ...p,
     reminders: withReminderDefaults(p.reminders, legacy),
     routine: withRoutineDefaults(p.routine),
+    routineMode: withRoutineMode(p.routineMode),
     tokens: withTokenDefaults(p.tokens),
   }));
   const activeOk = profiles.some(p => p.id === parsed.activeProfileId);
@@ -125,12 +127,14 @@ export const mergeData = (
       profileMap.set(p.id, match.id);
     } else {
       // Los avisos arrancan apagados: el permiso de notificaciones es de cada celular y hay que darlo ahí.
-      // Los videos y la canción propia viven en el otro celular, así que llegan sin ellos.
+      // Las fotos, el video y la canción propia viven en el otro celular, así que llegan sin ellos.
       const { customSoundId, customSoundName, ...reminders } = p.reminders;
+      const { modelVideoId, modelVideoName, ...rest } = p;
       profiles.push({
-        ...p,
+        ...rest,
         reminders: { ...reminders, enabled: false, sound: reminders.sound === 'custom' ? 'estrellita' : reminders.sound },
-        routine: stripVideos(p.routine),
+        routine: stripImages(p.routine),
+        routineMode: 'pictos',
       });
       profileMap.set(p.id, p.id);
       addedProfiles++;

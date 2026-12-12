@@ -16,7 +16,7 @@ Los que vos cargues:
 - **Personas que lo cuidan:** nombres o roles (por ejemplo, "Mamá", "Abuela").
 - **Registros:** momentos y resultados de pipí, caca, accidentes, uso del baño, hora, notas y datos similares.
 - **Fichas y rutina:** fichas ganadas y canjeadas, premios que definas y los pasos de la rutina del baño.
-- **Videos y canciones que cargues:** los videos de la rutina y la canción de la alarma, si elegís agregarlos.
+- **Fotos, videos y canciones que cargues:** las fotos de los pasos de la rutina, el video de modelado y la canción de la alarma, si elegís agregarlos.
 - **Ajustes:** recordatorios, preferencias de backup, correo para backups (si lo cargás) y contadores internos (por ejemplo, para decidir cuándo mostrar un pedido de apoyo).
 
 Estos datos pueden revelar información sobre la **salud y el desarrollo de un niño o una niña**, que la ley argentina considera sensible. Por eso la app los cifra y no los envía a ningún servidor mío.
@@ -24,7 +24,7 @@ Estos datos pueden revelar información sobre la **salud y el desarrollo de un n
 ## 3. Dónde se guardan
 
 - **Solo en tu dispositivo**, en el almacenamiento local del navegador, **cifrados** (AES-256-GCM) con una llave guardada en el navegador de tu dispositivo. Nappy no pide PIN ni contraseña para entrar.
-- Los **videos y canciones** que cargues se guardan aparte, también solo en tu dispositivo, **sin cifrar**, y no se incluyen en los backups ni en el historial compartido.
+- Las **fotos, videos y canciones** que cargues se guardan aparte, también solo en tu dispositivo, **sin cifrar**, y no se incluyen en los backups ni en el historial compartido.
 - **Yo no recibo, no veo y no puedo recuperar** estos datos.
 
 ## 4. Qué sale de tu dispositivo

@@ -6,7 +6,7 @@ import { backupMailto, isValidEmail } from '../services/backupReminder';
 import SecretInput from './SecretInput';
 
 interface BackupDialogProps {
-  /** true = aviso obligatorio tras crear el perfil ("guardá tu backup"). */
+  /** true = aviso tras crear el perfil ("guardá tu backup"): solo informa, no pide contraseña hasta que elijan hacerlo. */
   notice?: boolean;
   /** Genera y entrega el backup cifrado con la contraseña elegida. */
   onExport: (password: string) => Promise<DeliveryResult>;
@@ -14,14 +14,15 @@ interface BackupDialogProps {
   email?: string;
   /** Cierra el diálogo (en modo aviso, solo se muestra la X si ya aceptó). */
   onClose: () => void;
-  /** Modo aviso: se llama cuando la persona confirma que entendió. */
+  /** Modo aviso: "Más tarde". */
   onAcknowledge?: () => void;
+  /** Modo aviso: "Hacer el backup ahora" (abre el diálogo normal, que recién ahí pide la contraseña del backup). */
+  onBackupNow?: () => void;
 }
 
-const BackupDialog: React.FC<BackupDialogProps> = ({ notice = false, onExport, onClose, onAcknowledge, email }) => {
+const BackupDialog: React.FC<BackupDialogProps> = ({ notice = false, onExport, onClose, onAcknowledge, onBackupNow, email }) => {
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
-  const [ack, setAck] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<DeliveryResult>(false);
   const [error, setError] = useState('');
@@ -61,7 +62,7 @@ const BackupDialog: React.FC<BackupDialogProps> = ({ notice = false, onExport, o
             {notice ? (
               <>
                 Tus datos viven solo en este celular. Si cambiás de celular, se borra la app o se borran los datos del navegador,{' '}
-                <b>sin un backup se pierden</b>. Hacelo ahora y guardalo en un lugar seguro (Drive, tu mail, otra persona de confianza).
+                <b>sin un backup se pierden</b>. Te recomiendo hacer uno y guardarlo en un lugar seguro (Drive, tu mail, otra persona de confianza). Para entrar a Nappy no hace falta ninguna clave: la contraseña es solo para el archivo del backup.
               </>
             ) : (
               'Se genera un archivo .nappy cifrado con una contraseña. Guardalo donde quieras: sin esa contraseña nadie puede abrirlo.'
@@ -69,7 +70,7 @@ const BackupDialog: React.FC<BackupDialogProps> = ({ notice = false, onExport, o
           </p>
         </div>
 
-        {!done ? (
+        {notice ? null : !done ? (
           <form onSubmit={submit} className="space-y-4">
             <SecretInput label="Contraseña del backup" value={pw} onChange={setPw} passphrase autoComplete="new-password" />
             <SecretInput label="Repetí la contraseña" value={pw2} onChange={setPw2} passphrase autoComplete="new-password" />
@@ -109,18 +110,20 @@ const BackupDialog: React.FC<BackupDialogProps> = ({ notice = false, onExport, o
         )}
 
         {notice ? (
-          <div className="space-y-3 pt-1">
-            <label className="flex items-start gap-3 text-[12px] text-slate-600 leading-relaxed cursor-pointer">
-              <input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} className="mt-0.5 w-4 h-4 accent-blue-600 shrink-0" />
-              <span>Entiendo que si cambio de celular o se borran los datos y no tengo un backup, pierdo todos los registros.</span>
-            </label>
+          <div className="space-y-2 pt-1">
             <button
               type="button"
-              disabled={!ack}
-              onClick={onAcknowledge}
-              className="w-full bg-slate-800 disabled:opacity-30 text-white font-black py-3.5 rounded-2xl active:scale-95 transition-all"
+              onClick={onBackupNow}
+              className="w-full bg-blue-600 text-white font-black py-4 rounded-2xl shadow-lg shadow-blue-100 active:scale-95 transition-all flex items-center justify-center gap-2"
             >
-              Entendido
+              <Download size={18} /> Hacer el backup ahora
+            </button>
+            <button
+              type="button"
+              onClick={onAcknowledge}
+              className="w-full text-[11px] font-black text-slate-400 uppercase tracking-[0.15em] py-2"
+            >
+              Más tarde
             </button>
           </div>
         ) : (

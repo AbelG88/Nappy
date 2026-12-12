@@ -223,11 +223,11 @@ const Settings: React.FC<SettingsProps> = ({
 
       <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 space-y-6">
         <h3 className="text-sm font-bold text-slate-500 uppercase tracking-widest flex items-center gap-2">
-          <PlayCircle size={18} className="text-blue-500" /> Rutina con videos
+          <PlayCircle size={18} className="text-blue-500" /> Rutina del baño
         </h3>
         <RoutineSettings
-          steps={profile.routine}
-          onChange={(routine) => onUpdateProfile({ routine })}
+          value={profile}
+          onChange={onUpdateProfile}
           onPreview={onPreviewRoutine}
         />
       </div>

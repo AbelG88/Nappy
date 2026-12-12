@@ -244,6 +244,7 @@ const MainApp: React.FC<{ initialData: AppData }> = ({ initialData }) => {
       lastReminderSentAt: 0,
       reminders: result.reminders,
       routine: defaultRoutine(),
+      routineMode: 'pictos',
       tokens: defaultTokens(),
     };
 
@@ -281,8 +282,9 @@ const MainApp: React.FC<{ initialData: AppData }> = ({ initialData }) => {
   const handleDeleteProfile = () => {
     if (!activeProfile) return;
     const id = activeProfile.id;
-    // Borra también sus videos y su canción propia guardados en el celular.
-    activeProfile.routine.forEach(s => s.videoId && deleteMedia(s.videoId));
+    // Borra también sus fotos, su video y su canción propia guardados en el celular.
+    activeProfile.routine.forEach(s => s.imageId && deleteMedia(s.imageId));
+    if (activeProfile.modelVideoId) deleteMedia(activeProfile.modelVideoId);
     if (activeProfile.reminders.customSoundId) deleteMedia(activeProfile.reminders.customSoundId);
     setData(prev => {
       const profiles = prev.profiles.filter(p => p.id !== id);
@@ -531,6 +533,10 @@ const MainApp: React.FC<{ initialData: AppData }> = ({ initialData }) => {
           email={data.settings.backupEmail}
           onClose={() => {}}
           onAcknowledge={() => setData(prev => ({ ...prev, settings: { ...prev.settings, backupNoticeAck: true, backupNoticeAckAt: Date.now() } }))}
+          onBackupNow={() => {
+            setData(prev => ({ ...prev, settings: { ...prev.settings, backupNoticeAck: true, backupNoticeAckAt: Date.now() } }));
+            setShowBackup(true);
+          }}
         />
       )}
 
@@ -586,7 +592,7 @@ const MainApp: React.FC<{ initialData: AppData }> = ({ initialData }) => {
       {routineFor && (() => {
         const p = data.profiles.find(x => x.id === routineFor.profileId);
         return p ? (
-          <RoutinePlayer steps={p.routine} childName={p.name} rewardTokens={routineFor.reward} onClose={closeRoutine} />
+          <RoutinePlayer mode={p.routineMode} steps={p.routine} modelVideoId={p.modelVideoId} childName={p.name} rewardTokens={routineFor.reward} onClose={closeRoutine} />
         ) : null;
       })()}
 
