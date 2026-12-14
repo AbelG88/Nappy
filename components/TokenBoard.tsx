@@ -172,6 +172,7 @@ const TokenBoard: React.FC<TokenBoardProps> = ({ tokens, childName, onChange, on
               )}
               <div className="border-t border-slate-100" />
               <p className="text-xs font-bold text-slate-600">Premios</p>
+              <p className="text-[11px] text-slate-400 leading-relaxed">Mejor actividades para hacer juntos, como leer un cuento o ir a la plaza, que comida o pantallas.</p>
               <div className="space-y-2">
                 {tokens.rewards.map(r => (
                   <div key={r.id} className="flex items-center gap-2">

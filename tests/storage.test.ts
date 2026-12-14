@@ -131,3 +131,13 @@ test('un tono de piel suelto no queda como picto (se veía como un cuadrado)', a
   assert.equal(addPicto('🚶', '🚻🧻👖'), '🚶🚻🧻'); // se suman varios de una, hasta 3
   assert.equal(withRoutineDefaults([{ id: 'go', emoji: '🏼🚻', label: 'Vamos al baño', enabled: true }])[0].emoji, '🚻');
 });
+
+test('"Hacemos pis o caca" ya no es una gota (se confundía con agua)', () => {
+  assert.equal(DEFAULT_ROUTINE.find(s => s.id === 'do')!.emoji, '🚽💩');
+  const fixed = withRoutineDefaults([
+    { id: 'do', emoji: '💧', label: 'Hacemos pis o caca', enabled: true },
+    { id: 'mine', emoji: '💧', label: 'Tomamos agua', enabled: true },
+  ]);
+  assert.equal(fixed[0].emoji, '🚽💩');
+  assert.equal(fixed[1].emoji, '💧'); // un paso propio no se toca
+});

@@ -58,3 +58,16 @@ test('perfiles viejos o datos raros reciben valores por defecto', () => {
   assert.equal(t.rewards.length, 1);
   assert.equal(t.rewards[0].cost, 1);
 });
+
+test('los premios de fábrica son actividades, sin comida ni pantallas', () => {
+  const labels = defaultTokens().rewards.map(r => r.label.toLowerCase()).join(' ');
+  assert.doesNotMatch(labels, /chocolate|helado|golosina|caramelo|tele|tablet|celu/);
+  assert.match(labels, /cuento/);
+  assert.match(labels, /plaza/);
+});
+
+test('los premios que ya cargó el adulto no se tocan', () => {
+  const t = withTokenDefaults({ rewards: [{ id: 'x', emoji: '🍫', label: 'Chocolate', cost: 5 }] });
+  assert.equal(t.rewards.length, 1);
+  assert.equal(t.rewards[0].label, 'Chocolate');
+});

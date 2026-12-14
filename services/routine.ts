@@ -44,7 +44,7 @@ export const DEFAULT_ROUTINE: RoutineStep[] = [
   { id: 'go', emoji: '🚶', label: 'Vamos al baño', enabled: true },
   { id: 'pants', emoji: '⬇️👖', label: 'Bajamos el pantalón', enabled: true },
   { id: 'sit', emoji: '🚽', label: 'Nos sentamos en el inodoro', enabled: true },
-  { id: 'do', emoji: '💧', label: 'Hacemos pis o caca', enabled: true },
+  { id: 'do', emoji: '🚽💩', label: 'Hacemos pis o caca', enabled: true },
   { id: 'wipe', emoji: '🧻', label: 'Nos limpiamos', enabled: true },
   { id: 'flush', emoji: '👉🚽', label: 'Tiramos la cadena', enabled: true },
   { id: 'wash', emoji: '🧼🙌', label: 'Nos lavamos las manos', enabled: true },
@@ -69,6 +69,8 @@ export const withRoutineDefaults = (raw: unknown): RoutineStep[] => {
     if (s.id === 'pants' && emoji === '👖') emoji = '⬇️👖';
     if (s.id === 'flush' && emoji === '🌊') emoji = '👉🚽';
     if (s.id === 'wash' && emoji === '🧼') emoji = '🧼🙌';
+    // Hasta la 1.3.2 "Hacemos pis o caca" era una gota: se confundía con agua. Ahora es el inodoro.
+    if (s.id === 'do' && emoji === '💧') emoji = '🚽💩';
     // Pictos rotos por la versión anterior (se cortaba un emoji compuesto a la mitad).
     emoji = pictosOf(emoji).slice(0, MAX_PICTOS).join('') || '⭐';
     return {

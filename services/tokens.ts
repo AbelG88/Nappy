@@ -1,10 +1,12 @@
 import { BathroomLog, Reward, TokenEconomy, TokenMovement } from '../types';
 
+/** Premios de fábrica: actividades compartidas, sin comida ni pantallas. */
 export const DEFAULT_REWARDS: Reward[] = [
   { id: 'sticker', emoji: '🌟', label: 'Una calcomanía', cost: 3 },
   { id: 'story', emoji: '📖', label: 'Un cuento extra', cost: 5 },
+  { id: 'paint', emoji: '🎨', label: 'Pintar juntos', cost: 8 },
   { id: 'park', emoji: '🛝', label: 'Ir a la plaza', cost: 10 },
-  { id: 'toy', emoji: '🧸', label: 'Un juguete chico', cost: 20 },
+  { id: 'game', emoji: '🧩', label: 'Jugar juntos a lo que elija', cost: 15 },
 ];
 
 /** Cuántos movimientos se guardan (los más viejos se descartan). */
